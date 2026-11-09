@@ -63,23 +63,23 @@ struct ContentView: View {
     
     @ViewBuilder
     private var loadingView: some View {
-        VStack(spacing: 15) {
-            ProgressView().tint(AppTheme.lightPurple)
-            Text("사진 목록 불러오는 중...").foregroundColor(AppTheme.gracefulGold.opacity(0.7)).font(.caption)
+        VStack(spacing: 12) {
+            ProgressView().tint(AppTheme.textSecondary)
+            Text("사진 목록 불러오는 중...")
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textSecondary)
         }
-        .padding(24)
-        .background(GlassCard(cornerRadius: 20))
-        .frame(maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     
     @ViewBuilder
     private var similarPhotosContent: some View {
         if photoManager.isAnalyzing {
             HStack(spacing: 8) {
-                ProgressView().tint(AppTheme.lightPurple)
+                ProgressView().tint(AppTheme.textSecondary)
                 Text("유사 사진 분석 중...")
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.8))
-                    .font(.caption)
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
             }
             .padding(.bottom, 8)
         }
@@ -87,10 +87,11 @@ struct ContentView: View {
         if photoManager.groupedPhotos.isEmpty && !photoManager.isAnalyzing {
             VStack(spacing: 10) {
                 Image(systemName: "checkmark.circle")
-                    .font(.system(size: 50))
-                    .foregroundColor(.green)
+                    .font(.system(size: 44, weight: .light))
+                    .foregroundStyle(AppTheme.accent)
                 Text("유사 사진이 없습니다")
-                    .foregroundColor(.gray)
+                    .font(AppTheme.Typography.body)
+                    .foregroundStyle(AppTheme.textSecondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(40)
@@ -102,13 +103,11 @@ struct ContentView: View {
     @ViewBuilder
     private var similarGroupsList: some View {
         let snapshot = photoManager.groupedPhotos
-        LazyVStack(spacing: 16) {
+        LazyVStack(spacing: 12) {
             ForEach(Array(snapshot.enumerated()), id: \.element.first?.localIdentifier) { groupIndex, group in
                 SimilarityGroupRow(group: group) { photoIndex in
                     openCleanMode(at: photoIndex, groupIndex: groupIndex)
                 }
-                .padding(12)
-                .background(groupRowBackground)
                 // 행 단위 프리페치 — 앞쪽 그룹들의 썸네일을 평탄화해 미리 디코드
                 .onAppear {
                     groupPrefetcher.update(
@@ -120,20 +119,11 @@ struct ContentView: View {
             }
         }
         .padding(.horizontal)
+        // 아래 '대표만 남기고 정리' 버튼에 마지막 그룹이 가리지 않도록
+        .padding(.bottom, 84)
         // 재분석으로 그룹 목록이 교체되면 이전 목록 기준 캐싱을 버린다
         .onChange(of: snapshot.count) { _, _ in groupPrefetcher.stopAll() }
         .onDisappear { groupPrefetcher.stopAll() }
-    }
-    
-    // 리스트 행 배경에 Material(실시간 블러) 금지 — 행마다 오프스크린 렌더링을 강제해
-    // 그룹 수가 많을 때 스크롤 프레임 드랍의 주범이 됨. 불투명 근사색으로 대체.
-    private var groupRowBackground: some View {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(Color.white.opacity(0.08))
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(LinearGradient(colors: [Color.white.opacity(0.25), Color.white.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-            )
     }
     
     @ViewBuilder
@@ -141,10 +131,11 @@ struct ContentView: View {
         if photoManager.allPhotos.isEmpty {
             VStack(spacing: 10) {
                 Image(systemName: "photo.on.rectangle.angled")
-                    .font(.system(size: 50))
-                    .foregroundColor(.gray)
+                    .font(.system(size: 44, weight: .light))
+                    .foregroundStyle(AppTheme.textTertiary)
                 Text("사진이 없습니다")
-                    .foregroundColor(.gray)
+                    .font(AppTheme.Typography.body)
+                    .foregroundStyle(AppTheme.textSecondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(40)
@@ -165,8 +156,7 @@ struct ContentView: View {
                     // 셀 단위 소프트 그림자 금지 — 셀마다 오프스크린 렌더링을 강제해
                     // 그리드 스크롤 프레임 드랍의 주범 (2pt 간격이라 시각 효과도 미미)
                     AssetThumbnail(asset: asset, size: ThumbnailCache.gridSize)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 0.8))
+                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 // 이 셀이 보이면 스크롤 방향 앞쪽 썸네일을 미리 디코드해둔다
@@ -186,51 +176,39 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-                PremiumBackground(style: .deep)
+                AppTheme.background.ignoresSafeArea()
 
+                // 바깥 유리 패널 없이 바탕 위에 바로 — 카드는 그룹 한 겹만
                 VStack(spacing: 0) {
                     mainContent
                 }
-                .padding(.top, 6)
-                .background(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .fill(Color.white.opacity(0.06))
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .stroke(LinearGradient(colors: [Color.white.opacity(0.35), Color.white.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-                        )
-                        .shadow(color: Color.black.opacity(0.35), radius: 30, x: 0, y: 20)
-                )
-                .padding(.horizontal)
-                .padding(.bottom, 8)
                 
                 if showTutorialOverlay {
                     Color.black.opacity(0.6).ignoresSafeArea()
                         .overlay(
                             VStack(spacing: 16) {
                                 Text("유사 사진 정리 튜토리얼")
-                                    .font(.headline)
-                                    .foregroundColor(.white)
-                                Text("위로 스와이프 = 삭제 후보, 아래로 = 즐겨찾기, 좌/우 = 사진 이동")
-                                    .font(.caption)
-                                    .foregroundColor(.white.opacity(0.85))
+                                    .font(AppTheme.Typography.headline.weight(.bold))
+                                    .foregroundStyle(AppTheme.textPrimary)
+                                Text("위로 밀면 휴지통 · 아래로 밀면 즐겨찾기 · 좌우로 넘기기")
+                                    .font(AppTheme.Typography.caption)
+                                    .foregroundStyle(AppTheme.textSecondary)
                                     .multilineTextAlignment(.center)
                                 Button {
-                                    withAnimation { showTutorialOverlay = false }
+                                    withAnimation(AppTheme.Motion.quick) { showTutorialOverlay = false }
                                 } label: {
-                                    Text("알겠어요").bold()
+                                    Text("알겠어요")
+                                        .font(AppTheme.Typography.headline.weight(.bold))
                                         .frame(maxWidth: .infinity)
-                                        .padding()
-                                        .background(Color.blue)
-                                        .foregroundColor(.white)
-                                        .cornerRadius(12)
+                                        .frame(height: 52)
+                                        .background(AppTheme.accent)
+                                        .foregroundStyle(AppTheme.onAccent)
+                                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                                 }
                                 .accessibilityLabel("튜토리얼 닫기")
                             }
-                            .padding()
-                            .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.08)))
-                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.15), lineWidth: 1))
+                            .padding(20)
+                            .background(RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous).fill(AppTheme.elevated))
                             .padding()
                         )
                         .transition(.opacity)
@@ -247,35 +225,22 @@ struct ContentView: View {
                             HStack(spacing: 8) {
                                 if photoManager.isAutoCleaning {
                                     ProgressView()
-                                        .tint(.black)
+                                        .tint(AppTheme.onAccent)
                                         .scaleEffect(0.8)
-                                } else {
-                                    Image(systemName: "sparkles")
-                                        .font(.system(size: 16, weight: .semibold))
                                 }
-                                Text(photoManager.isAutoCleaning ? "대표 사진 고르는 중..." : "대표만 남기기")
-                                    .font(.system(size: 16, weight: .semibold))
+                                Text(photoManager.isAutoCleaning ? "대표 사진 고르는 중..." : "대표만 남기고 정리")
+                                    .font(AppTheme.Typography.headline.weight(.bold))
                             }
-                            .foregroundColor(.black)
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 14)
+                            .foregroundStyle(AppTheme.onAccent)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 52)
                             .background(
-                                Capsule()
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [AppTheme.gracefulGold, AppTheme.gracefulGold.opacity(0.8)],
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        )
-                                    )
-                                    .shadow(color: AppTheme.gracefulGold.opacity(0.5), radius: 12, x: 0, y: 6)
-                            )
-                            .overlay(
-                                Capsule()
-                                    .stroke(Color.white.opacity(0.3), lineWidth: 1)
+                                RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                                    .fill(AppTheme.accent)
                             )
                         }
-                        .padding(.bottom, 90) // 하단 탭바 위로 배치
+                        .padding(.horizontal)
+                        .padding(.bottom, 16)
                         .accessibilityLabel("대표 사진만 자동 선택")
                         .disabled(photoManager.isAutoCleaning)
                     }
@@ -284,19 +249,12 @@ struct ContentView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Picker("", selection: $selectedTab) {
-                        Text("모든 사진").tag(1)
+                    Picker("보기", selection: $selectedTab) {
                         Text("유사 사진").tag(0)
+                        Text("모든 사진").tag(1)
                     }
                     .pickerStyle(SegmentedPickerStyle())
                     .frame(width: 220)
-                    .padding(6)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(Color.white.opacity(0.08))
-                            .background(.ultraThinMaterial, in: Capsule())
-                            .overlay(Capsule().stroke(Color.white.opacity(0.15), lineWidth: 1))
-                    )
                 }
                 
 
@@ -306,9 +264,10 @@ struct ContentView: View {
                         showCreateAlbumSheet = true
                     } label: {
                         Image(systemName: "folder.badge.plus")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.system(size: 17, weight: .medium))
+                            .frame(width: 44, height: 44)
                     }
-                    .foregroundColor(.white)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .accessibilityLabel("새 앨범 만들기")
                 }
 

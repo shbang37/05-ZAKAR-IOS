@@ -23,7 +23,7 @@ struct MacAssetThumbnail: View {
                     .transition(.opacity.animation(.easeIn(duration: 0.2)))
             } else {
                 // 빠른 스크롤 시 스피너 남발 방지 — 단색 플레이스홀더
-                Rectangle().fill(Color.white.opacity(0.06))
+                Rectangle().fill(AppTheme.card)
             }
         }
         .frame(width: size, height: size)

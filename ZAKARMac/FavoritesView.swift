@@ -20,7 +20,7 @@ struct FavoritesView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider().overlay(AppTheme.divider)
+            Divider().overlay(AppTheme.hairline)
             grid
         }
         .task(id: appState.libraryRevision) { await reload() }   // F로 바뀌면 다시 읽는다
@@ -30,14 +30,14 @@ struct FavoritesView: View {
         HStack {
             Text("즐겨찾기")
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.textPrimary)
             Text("\(assets.count)장")
                 .font(.callout)
-                .foregroundStyle(AppTheme.subText)
+                .foregroundStyle(AppTheme.textSecondary)
             Spacer()
             Text("하트를 누르면 즐겨찾기가 해제됩니다")
                 .font(.caption)
-                .foregroundStyle(AppTheme.subText.opacity(0.7))
+                .foregroundStyle(AppTheme.textSecondary.opacity(0.7))
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
@@ -52,7 +52,7 @@ struct FavoritesView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                         .overlay {
                             RoundedRectangle(cornerRadius: 6)
-                                .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                                .strokeBorder(AppTheme.hairline, lineWidth: 1)
                         }
                         // 하트를 누르면 즐겨찾기 해제 — 이 화면에서 바로 정리할 수 있게
                         .overlay(alignment: .bottomLeading) {
@@ -77,7 +77,7 @@ struct FavoritesView: View {
         .overlay(alignment: .center) {
             if assets.isEmpty {
                 if isLoading {
-                    ProgressView().tint(AppTheme.gracefulGold)
+                    ProgressView().tint(AppTheme.accent)
                 } else {
                     MacPlaceholderView(systemImage: "heart",
                                        title: "즐겨찾기한 사진이 없습니다",

@@ -7,6 +7,21 @@ struct MainTabView: View {
     @State private var showOnboarding = false
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // 탭바: 카드 면 + 위쪽 옅은 선, 선택 골드 · 나머지 보조 글자 색 (다크 규칙)
+        let appearance = UITabBarAppearance()
+        appearance.configureWithOpaqueBackground()
+        appearance.backgroundColor = UIColor(AppTheme.card)
+        appearance.shadowColor = UIColor(AppTheme.hairline)
+        let normal = UIColor(AppTheme.textSecondary)
+        for layout in [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance] {
+            layout.normal.iconColor = normal
+            layout.normal.titleTextAttributes = [.foregroundColor: normal]
+        }
+        UITabBar.appearance().standardAppearance = appearance
+        UITabBar.appearance().scrollEdgeAppearance = appearance
+    }
+
     var body: some View {
         ZStack {
             TabView(selection: $selectedTab) {
@@ -39,16 +54,16 @@ struct MainTabView: View {
                     }
                     .tag(3)
             }
-            .tint(AppTheme.gracefulGold)
+            .tint(AppTheme.accent)
             .preferredColorScheme(.dark)
             
             // 온보딩 화면이 표시될 때까지 로딩 인디케이터 표시
             if showOnboarding {
-                Color.black
+                AppTheme.background
                     .ignoresSafeArea()
                     .overlay(
                         ProgressView()
-                            .tint(.white)
+                            .tint(AppTheme.textSecondary)
                             .scaleEffect(1.2)
                     )
             }

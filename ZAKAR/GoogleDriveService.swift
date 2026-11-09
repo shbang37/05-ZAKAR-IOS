@@ -1084,7 +1084,7 @@ struct DriveSettingsView: View {
                     HStack {
                         Text("상태")
                         Spacer()
-                        Text(drive.isLinked ? "연결됨" : "연결 안 됨").foregroundColor(drive.isLinked ? .green : .secondary)
+                        Text(drive.isLinked ? "연결됨" : "연결 안 됨").foregroundStyle(drive.isLinked ? AppTheme.accent : AppTheme.textSecondary)
                     }
                     if drive.isLinked {
                         HStack {

@@ -23,7 +23,7 @@ struct MacRootView: View {
             } detail: {
                 detail
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(AppTheme.backgroundGradient.ignoresSafeArea())
+                    .background(AppTheme.background.ignoresSafeArea())
             }
             .navigationTitle("ZAKAR")
             .background(albumShortcuts)   // ⌘1~9 앨범 네비게이션 (숨김 버튼)
@@ -57,11 +57,11 @@ struct MacRootView: View {
             if let toast = appState.toast {
                 Text(toast)
                     .font(.callout.weight(.medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 10)
-                    .background(Capsule().fill(AppTheme.midPurple.opacity(0.95)))
-                    .overlay(Capsule().stroke(AppTheme.gracefulGold.opacity(0.5), lineWidth: 1))
+                    .background(Capsule().fill(AppTheme.elevated))
+                    .overlay(Capsule().stroke(AppTheme.accent.opacity(0.5), lineWidth: 1))
                     .padding(.bottom, 110)
                     .transition(.opacity)
             }

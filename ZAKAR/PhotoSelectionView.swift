@@ -27,7 +27,7 @@ struct PhotoSelectionView: View {
     var body: some View {
         NavigationView {
             ZStack {
-                // Premium background
+                // 차콜 단색 바탕
                 PremiumBackground(style: .warm)
                 
                 VStack(spacing: 0) {
@@ -37,8 +37,8 @@ struct PhotoSelectionView: View {
                         // 사진 그리드
                         if isLoadingPhotos {
                             ProgressView("사진 불러오는 중...")
-                                .tint(.white)
-                                .foregroundColor(.white.opacity(0.7))
+                                .tint(AppTheme.textSecondary)
+                                .foregroundStyle(AppTheme.textSecondary)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                         } else if photoManager.allPhotos.isEmpty {
                             emptyStateView
@@ -51,8 +51,8 @@ struct PhotoSelectionView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("사진 선택")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
@@ -60,7 +60,7 @@ struct PhotoSelectionView: View {
                     } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.7))
+                            .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -69,8 +69,8 @@ struct PhotoSelectionView: View {
                             showUploadConfirmation = true
                         } label: {
                             Text("다음")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(AppTheme.gracefulGold)
+                                .font(AppTheme.Typography.headline.weight(.semibold))
+                                .foregroundStyle(AppTheme.accent)
                         }
                     }
                 }
@@ -92,10 +92,10 @@ struct PhotoSelectionView: View {
             HStack {
                 Image(systemName: "info.circle.fill")
                     .font(.system(size: 13))
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.8))
+                    .foregroundStyle(AppTheme.textSecondary)
                 Text("업로드할 사진을 선택하세요")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(.white.opacity(0.7))
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
                 Spacer()
             }
             .padding(.horizontal, 16)
@@ -106,10 +106,10 @@ struct PhotoSelectionView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 14))
-                        .foregroundColor(selectedAssets.isEmpty ? .white.opacity(0.3) : .green)
+                        .foregroundStyle(selectedAssets.isEmpty ? AppTheme.textTertiary : AppTheme.accent)
                     Text("\(selectedAssets.count)장 선택됨")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.8))
+                        .font(AppTheme.Typography.body.weight(.semibold))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
                 
                 Spacer()
@@ -123,15 +123,17 @@ struct PhotoSelectionView: View {
                         }
                     } label: {
                         Text(selectedAssets.count == photoManager.allPhotos.count ? "전체 해제" : "전체 선택")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(AppTheme.gracefulGold)
+                            .font(AppTheme.Typography.caption)
+                            .foregroundStyle(AppTheme.accent)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                 }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
         }
-        .background(Color.black.opacity(0.3))
+        .background(AppTheme.card)
     }
     
     // MARK: - 사진 그리드
@@ -164,32 +166,34 @@ struct PhotoSelectionView: View {
                     .frame(width: size, height: size)
                     .clipped()
 
-                // 선택 시 골든 오버레이
+                // 선택 시 골드 2pt 테두리 (색 덮개 대신)
                 if isSelected {
-                    AppTheme.gracefulGold.opacity(0.25)
+                    RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous)
+                        .strokeBorder(AppTheme.accent, lineWidth: 2)
                         .frame(width: size, height: size)
                 }
 
                 // 체크마크 / 미선택 원형 테두리
                 ZStack {
                     if isSelected {
+                        // 체크 글리프가 비치는 자리 — 골드 위 어두운 체크
                         Circle()
-                            .fill(Color.white)
+                            .fill(AppTheme.onAccent)
                             .frame(width: 20, height: 20)
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 22))
-                            .foregroundColor(AppTheme.gracefulGold)
+                            .foregroundStyle(AppTheme.accent)
                     } else {
                         Circle()
-                            .strokeBorder(Color.white.opacity(0.75), lineWidth: 1.5)
+                            .strokeBorder(AppTheme.textPrimary.opacity(0.75), lineWidth: 1.5)
                             .frame(width: 22, height: 22)
                     }
                 }
                 .padding(7)
             }
             .frame(width: size, height: size)
-            // 두 번째 스크린샷과 동일한 라운드 코너
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            // 그리드 사진 모서리 (디자인 규칙 photo 4)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -199,10 +203,10 @@ struct PhotoSelectionView: View {
         VStack(spacing: 12) {
             Image(systemName: "photo.on.rectangle.angled")
                 .font(.system(size: 48))
-                .foregroundColor(.white.opacity(0.3))
+                .foregroundStyle(AppTheme.textTertiary)
             Text("사진이 없습니다")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundColor(.white.opacity(0.6))
+                .font(AppTheme.Typography.headline)
+                .foregroundStyle(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -236,8 +240,8 @@ struct PhotoSelectionView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("업로드 확인")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
@@ -245,7 +249,7 @@ struct PhotoSelectionView: View {
                     } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.7))
+                            .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
             }
@@ -258,18 +262,18 @@ struct PhotoSelectionView: View {
             HStack {
                 Image(systemName: "photo.stack")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.green.opacity(0.9))
+                    .foregroundStyle(AppTheme.accent)
                 Text("선택된 사진")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.body.weight(.bold))
+                    .foregroundStyle(AppTheme.textPrimary)
             }
             
             Label("\(selectedAssets.count)장", systemImage: "checkmark.circle.fill")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundColor(.white.opacity(0.9))
+                .font(AppTheme.Typography.headline)
+                .foregroundStyle(AppTheme.textPrimary)
         }
         .padding(16)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
     
     private var eventNameInputCard: some View {
@@ -277,29 +281,31 @@ struct PhotoSelectionView: View {
             HStack {
                 Image(systemName: "pencil")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.9))
+                    .foregroundStyle(AppTheme.accent)
                 Text("이벤트명")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.body.weight(.bold))
+                    .foregroundStyle(AppTheme.textPrimary)
             }
             
             Text("업로드할 폴더의 이벤트명을 입력하세요")
-                .font(.system(size: 12))
-                .foregroundColor(.white.opacity(0.5))
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textSecondary)
             
             TextField("예: 주일예배, 수련회, 크리스마스", text: $eventName)
-                .font(.system(size: 15))
-                .foregroundColor(.white)
+                .font(AppTheme.Typography.body)
+                .foregroundStyle(AppTheme.textPrimary)
+                .tint(AppTheme.accent)
                 .padding(12)
-                .background(Color.white.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(minHeight: 44)
+                .background(AppTheme.elevated)
+                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(Color.white.opacity(0.15), lineWidth: 0.5)
+                    RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                        .stroke(AppTheme.hairline, lineWidth: 1)
                 )
         }
         .padding(16)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
     
     private var uploadPathPreviewCard: some View {
@@ -313,10 +319,10 @@ struct PhotoSelectionView: View {
             HStack {
                 Image(systemName: "folder.badge.gearshape")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.orange.opacity(0.9))
+                    .foregroundStyle(AppTheme.accent)
                 Text("업로드 경로 미리보기")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.body.weight(.bold))
+                    .foregroundStyle(AppTheme.textPrimary)
             }
             
             VStack(alignment: .leading, spacing: 8) {
@@ -325,23 +331,23 @@ struct PhotoSelectionView: View {
             }
         }
         .padding(16)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
     
     private func pathRow(label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(.white.opacity(0.4))
+                .font(AppTheme.Typography.badge.weight(.semibold))
+                .foregroundStyle(AppTheme.textTertiary)
             Text(value)
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundColor(.white.opacity(0.7))
+                .font(AppTheme.Typography.caption.monospaced())
+                .foregroundStyle(AppTheme.textSecondary)
                 .lineLimit(2)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.05))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .background(AppTheme.elevated)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous))
     }
     
     private var uploadButtonCard: some View {
@@ -354,19 +360,16 @@ struct PhotoSelectionView: View {
                 Image(systemName: "arrow.up.to.line")
                     .font(.system(size: 15, weight: .semibold))
                 Text("\(selectedAssets.count)장 업로드 시작")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(AppTheme.Typography.headline.weight(.semibold))
             }
-            .foregroundColor(.white)
+            // 비활성일 땐 흐린 골드 대신 떠 있는 면 + 약한 글자
+            .foregroundStyle(eventName.isEmpty ? AppTheme.textTertiary : AppTheme.onAccent)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(AppTheme.gracefulGold)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .shadow(color: AppTheme.gracefulGold.opacity(0.3), radius: 10, y: 4)
+            .frame(height: 52)
+            .background(eventName.isEmpty ? AppTheme.elevated : AppTheme.accent)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
         }
         .disabled(eventName.isEmpty)
-        .opacity(eventName.isEmpty ? 0.5 : 1)
-        .padding(16)
-        .background(GlassCard())
     }
     
     // MARK: - 업로드 진행률 화면
@@ -377,13 +380,13 @@ struct PhotoSelectionView: View {
             // 진행률 원형
             ZStack {
                 Circle()
-                    .stroke(Color.white.opacity(0.1), lineWidth: 12)
+                    .stroke(AppTheme.elevated, lineWidth: 12)
                     .frame(width: 140, height: 140)
                 
                 Circle()
                     .trim(from: 0, to: uploadProgress)
                     .stroke(
-                        AppTheme.gracefulGold,
+                        AppTheme.accent,
                         style: StrokeStyle(lineWidth: 12, lineCap: .round)
                     )
                     .frame(width: 140, height: 140)
@@ -392,27 +395,27 @@ struct PhotoSelectionView: View {
                 
                 VStack(spacing: 4) {
                     Text("\(Int(uploadProgress * 100))%")
-                        .font(.system(size: 32, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.largeTitle)
+                        .foregroundStyle(AppTheme.textPrimary)
                     Text("\(currentUploadIndex) / \(selectedAssets.count)")
-                        .font(.system(size: 13))
-                        .foregroundColor(.white.opacity(0.5))
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
                 }
             }
             
             VStack(spacing: 8) {
                 Text("업로드 중...")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.headline.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
                 Text("Google Drive에 사진을 업로드하고 있습니다")
-                    .font(.system(size: 14))
-                    .foregroundColor(.white.opacity(0.5))
+                    .font(AppTheme.Typography.body)
+                    .foregroundStyle(AppTheme.textSecondary)
             }
             
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.opacity(0.9))
+        .background(AppTheme.background)
     }
     
     // MARK: - Helper Functions

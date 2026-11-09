@@ -12,56 +12,16 @@ struct AlbumsView: View {
                 PremiumBackground(style: .cool)
                 
                 ScrollView {
-                    VStack(spacing: 18) {
+                    VStack(spacing: 24) {
                         // 내 앨범 섹션
                         if !albums.isEmpty {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text("내 앨범")
-                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                                    .foregroundColor(.white.opacity(0.6))
-                                    .padding(.horizontal, 20)
-                                    .padding(.top, 8)
-                                
-                                VStack(spacing: 10) {
-                                    ForEach(albums, id: \.localIdentifier) { collection in
-                                        NavigationLink(destination: AlbumDetailView(collection: collection)) {
-                                            albumCard(
-                                                icon: "folder.fill",
-                                                title: collection.localizedTitle ?? "앨범",
-                                                gradient: AppTheme.gracefulGold,
-                                                count: getAssetCount(for: collection)
-                                            )
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                                .padding(.horizontal, 16)
-                            }
+                            albumSection(title: "내 앨범", collections: albums, icon: "folder.fill", iconColor: AppTheme.accent)
+                                .padding(.top, 8)
                         }
                         
-                        // 스마트 앨범 섹션
+                        // 스마트 앨범 섹션 (골드는 강조 하나만 — 보조 색으로 구분)
                         if !smartAlbums.isEmpty {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text("스마트 앨범")
-                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                                    .foregroundColor(.white.opacity(0.6))
-                                    .padding(.horizontal, 20)
-                                
-                                VStack(spacing: 10) {
-                                    ForEach(smartAlbums, id: \.localIdentifier) { collection in
-                                        NavigationLink(destination: AlbumDetailView(collection: collection)) {
-                                            albumCard(
-                                                icon: "folder",
-                                                title: collection.localizedTitle ?? "앨범",
-                                                gradient: AppTheme.lightPurple,
-                                                count: getAssetCount(for: collection)
-                                            )
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                                .padding(.horizontal, 16)
-                            }
+                            albumSection(title: "스마트 앨범", collections: smartAlbums, icon: "folder", iconColor: AppTheme.textSecondary)
                         }
                         
                         Spacer(minLength: 20)
@@ -73,40 +33,70 @@ struct AlbumsView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("앨범")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
             }
         }
         .onAppear { requestAndFetch() }
     }
     
-    private func albumCard(icon: String, title: String, gradient: Color, count: Int) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(gradient)
-                .frame(width: 36, height: 36)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(gradient.opacity(0.3), lineWidth: 1))
+    /// 섹션 제목 + 한 장의 카드 안에 앨범마다 한 줄 (홈 메뉴 카드와 같은 구성)
+    private func albumSection(title: String, collections: [PHAssetCollection], icon: String, iconColor: Color) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textSecondary)
+                .padding(.horizontal, 20)
             
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(spacing: 0) {
+                ForEach(Array(collections.enumerated()), id: \.element.localIdentifier) { index, collection in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(AppTheme.hairline)
+                            .frame(height: 1)
+                            .padding(.leading, 56)
+                    }
+                    NavigationLink(destination: AlbumDetailView(collection: collection)) {
+                        albumCard(
+                            icon: icon,
+                            title: collection.localizedTitle ?? "앨범",
+                            gradient: iconColor,
+                            count: getAssetCount(for: collection)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .background(GlassCard(cornerRadius: AppTheme.Radius.card))
+            .padding(.horizontal, 16)
+        }
+    }
+    
+    private func albumCard(icon: String, title: String, gradient: Color, count: Int) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 20, weight: .regular))
+                .foregroundStyle(gradient)
+                .frame(width: 28)
+            
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.headline)
+                    .foregroundStyle(AppTheme.textPrimary)
                 Text("\(count)개 항목")
-                    .font(.caption)
-                    .foregroundColor(.white.opacity(0.5))
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
             }
             
             Spacer()
             
             Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(.white.opacity(0.35))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(AppTheme.textTertiary)
         }
         .padding(16)
-        .background(GlassCard(cornerRadius: 16))
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
     }
     
@@ -166,7 +156,7 @@ struct AlbumDetailView: View {
                 LazyVGrid(columns: grid, spacing: 2) {
                     ForEach(assets.indices, id: \.self) { index in
                         AssetThumbnail(asset: assets[index], size: 120)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous))
                             .onTapGesture {
                                 selectedPhotoIndex = index
                                 isCleanModeActive = true

@@ -34,8 +34,8 @@ struct VideoPickerView: View {
                     
                     if isLoadingVideos {
                         ProgressView("영상 불러오는 중...")
-                            .tint(.white)
-                            .foregroundColor(.white.opacity(0.7))
+                            .tint(AppTheme.textSecondary)
+                            .foregroundStyle(AppTheme.textSecondary)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if videoAssets.isEmpty {
                         emptyStateView
@@ -48,8 +48,8 @@ struct VideoPickerView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("영상 선택")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
@@ -57,7 +57,7 @@ struct VideoPickerView: View {
                     } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.7))
+                            .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -66,8 +66,8 @@ struct VideoPickerView: View {
                             showUploadConfirmation = true
                         } label: {
                             Text("다음")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(AppTheme.gracefulGold)
+                                .font(AppTheme.Typography.headline.weight(.semibold))
+                                .foregroundStyle(AppTheme.accent)
                         }
                     }
                 }
@@ -88,10 +88,10 @@ struct VideoPickerView: View {
             HStack {
                 Image(systemName: "info.circle.fill")
                     .font(.system(size: 13))
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.8))
+                    .foregroundStyle(AppTheme.textSecondary)
                 Text("업로드할 영상을 선택하세요")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(.white.opacity(0.7))
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
                 Spacer()
             }
             .padding(.horizontal, 16)
@@ -101,10 +101,10 @@ struct VideoPickerView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 14))
-                        .foregroundColor(selectedAssets.isEmpty ? .white.opacity(0.3) : .green)
+                        .foregroundStyle(selectedAssets.isEmpty ? AppTheme.textTertiary : AppTheme.accent)
                     Text("\(selectedAssets.count)개 선택됨")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.8))
+                        .font(AppTheme.Typography.body.weight(.semibold))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
                 
                 Spacer()
@@ -118,15 +118,17 @@ struct VideoPickerView: View {
                         }
                     } label: {
                         Text(selectedAssets.count == videoAssets.count ? "전체 해제" : "전체 선택")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(AppTheme.gracefulGold)
+                            .font(AppTheme.Typography.caption)
+                            .foregroundStyle(AppTheme.accent)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                 }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
         }
-        .background(Color.black.opacity(0.3))
+        .background(AppTheme.card)
     }
     
     // MARK: - 영상 그리드
@@ -162,28 +164,32 @@ struct VideoPickerView: View {
                     Spacer()
                     HStack {
                         Spacer()
+                        // 사진 위 글자라 어두운 덮개는 유지
                         Text(formatDuration(asset.duration))
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                            .foregroundColor(.white)
+                            .font(AppTheme.Typography.badge.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(AppTheme.textPrimary)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 3)
                             .background(Color.black.opacity(0.7))
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous))
                             .padding(4)
                     }
                 }
                 
-                // 선택 오버레이
+                // 선택 시 골드 2pt 테두리 (색 덮개 대신)
                 if isSelected {
-                    AppTheme.gracefulGold.opacity(0.3)
+                    Rectangle()
+                        .strokeBorder(AppTheme.accent, lineWidth: 2)
+                        .frame(width: 120, height: 120)
                     
                     // 체크마크
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 24))
-                        .foregroundColor(AppTheme.gracefulGold)
+                        .foregroundStyle(AppTheme.accent)
                         .background(
+                            // 체크 글리프가 비치는 자리 — 골드 위 어두운 체크
                             Circle()
-                                .fill(Color.white)
+                                .fill(AppTheme.onAccent)
                                 .frame(width: 20, height: 20)
                         )
                         .padding(6)
@@ -192,7 +198,7 @@ struct VideoPickerView: View {
                 // 선택 안 된 상태 원형 테두리
                 if !isSelected {
                     Circle()
-                        .strokeBorder(Color.white.opacity(0.6), lineWidth: 2)
+                        .strokeBorder(AppTheme.textPrimary.opacity(0.75), lineWidth: 2)
                         .frame(width: 24, height: 24)
                         .padding(6)
                 }
@@ -206,10 +212,10 @@ struct VideoPickerView: View {
         VStack(spacing: 12) {
             Image(systemName: "video.slash")
                 .font(.system(size: 48))
-                .foregroundColor(.white.opacity(0.3))
+                .foregroundStyle(AppTheme.textTertiary)
             Text("영상이 없습니다")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundColor(.white.opacity(0.6))
+                .font(AppTheme.Typography.headline)
+                .foregroundStyle(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -236,8 +242,8 @@ struct VideoPickerView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("업로드 확인")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
@@ -245,7 +251,7 @@ struct VideoPickerView: View {
                     } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.7))
+                            .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
             }
@@ -258,18 +264,18 @@ struct VideoPickerView: View {
             HStack {
                 Image(systemName: "video.fill")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.9))
+                    .foregroundStyle(AppTheme.accent)
                 Text("선택된 영상")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.body.weight(.bold))
+                    .foregroundStyle(AppTheme.textPrimary)
             }
             
             Label("\(selectedAssets.count)개", systemImage: "checkmark.circle.fill")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundColor(.white.opacity(0.9))
+                .font(AppTheme.Typography.headline)
+                .foregroundStyle(AppTheme.textPrimary)
         }
         .padding(16)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
     
     private var eventNameInputCard: some View {
@@ -277,29 +283,31 @@ struct VideoPickerView: View {
             HStack {
                 Image(systemName: "pencil")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.9))
+                    .foregroundStyle(AppTheme.accent)
                 Text("이벤트명")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.body.weight(.bold))
+                    .foregroundStyle(AppTheme.textPrimary)
             }
             
             Text("업로드할 폴더의 이벤트명을 입력하세요")
-                .font(.system(size: 12))
-                .foregroundColor(.white.opacity(0.5))
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textSecondary)
             
             TextField("예: 주일예배, 수련회, 크리스마스", text: $eventName)
-                .font(.system(size: 15))
-                .foregroundColor(.white)
+                .font(AppTheme.Typography.body)
+                .foregroundStyle(AppTheme.textPrimary)
+                .tint(AppTheme.accent)
                 .padding(12)
-                .background(Color.white.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(minHeight: 44)
+                .background(AppTheme.elevated)
+                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(Color.white.opacity(0.15), lineWidth: 0.5)
+                    RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                        .stroke(AppTheme.hairline, lineWidth: 1)
                 )
         }
         .padding(16)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
     
     private var uploadPathPreviewCard: some View {
@@ -313,10 +321,10 @@ struct VideoPickerView: View {
             HStack {
                 Image(systemName: "folder.badge.gearshape")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.9))
+                    .foregroundStyle(AppTheme.accent)
                 Text("업로드 경로 미리보기")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.body.weight(.bold))
+                    .foregroundStyle(AppTheme.textPrimary)
             }
             
             VStack(alignment: .leading, spacing: 8) {
@@ -325,23 +333,23 @@ struct VideoPickerView: View {
             }
         }
         .padding(16)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
     
     private func pathRow(label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(.white.opacity(0.4))
+                .font(AppTheme.Typography.badge.weight(.semibold))
+                .foregroundStyle(AppTheme.textTertiary)
             Text(value)
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundColor(.white.opacity(0.7))
+                .font(AppTheme.Typography.caption.monospaced())
+                .foregroundStyle(AppTheme.textSecondary)
                 .lineLimit(2)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.05))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .background(AppTheme.elevated)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous))
     }
     
     private var uploadButtonCard: some View {
@@ -354,19 +362,16 @@ struct VideoPickerView: View {
                 Image(systemName: "arrow.up.to.line")
                     .font(.system(size: 15, weight: .semibold))
                 Text("\(selectedAssets.count)개 업로드 시작")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(AppTheme.Typography.headline.weight(.semibold))
             }
-            .foregroundColor(.white)
+            // 비활성일 땐 흐린 골드 대신 떠 있는 면 + 약한 글자
+            .foregroundStyle(eventName.isEmpty ? AppTheme.textTertiary : AppTheme.onAccent)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(AppTheme.gracefulGold)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .shadow(color: AppTheme.gracefulGold.opacity(0.3), radius: 10, y: 4)
+            .frame(height: 52)
+            .background(eventName.isEmpty ? AppTheme.elevated : AppTheme.accent)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
         }
         .disabled(eventName.isEmpty)
-        .opacity(eventName.isEmpty ? 0.5 : 1)
-        .padding(16)
-        .background(GlassCard())
     }
     
     // MARK: - Helper Functions
@@ -448,16 +453,16 @@ struct VideoThumbnail: View {
                     .aspectRatio(contentMode: .fill)
             } else {
                 Rectangle()
-                    .fill(Color.white.opacity(0.1))
+                    .fill(AppTheme.card)
                     .overlay(
                         ZStack {
                             ProgressView()
-                                .tint(.white.opacity(0.5))
+                                .tint(AppTheme.textSecondary)
                                 .scaleEffect(0.7)
                             
                             Image(systemName: "video.fill")
                                 .font(.system(size: 20))
-                                .foregroundColor(.white.opacity(0.3))
+                                .foregroundStyle(AppTheme.textTertiary)
                         }
                     )
             }

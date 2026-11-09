@@ -26,7 +26,7 @@ struct FavoriteHeart: View {
     private var heart: some View {
         Image(systemName: "heart.fill")
             .font(size)
-            .foregroundStyle(AppTheme.gracefulGold)
+            .foregroundStyle(AppTheme.accent)
             .padding(5)
             .background(Circle().fill(.black.opacity(0.55)))
     }

@@ -8,24 +8,20 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                // Premium warm background
-                PremiumBackground(style: .warm)
+                AppTheme.background.ignoresSafeArea()
 
                 ScrollView {
-                    VStack(spacing: 18) {
+                    VStack(spacing: 24) {
                         headerSection
 
-                        summarySection
-                            .padding(.horizontal)
+                        Group {
+                            summarySection
+                            recentPhotoSection
+                            navigationSections
+                            monthlyCleanupSection
+                        }
+                        .padding(.horizontal)
 
-                        recentPhotoSection
-                            .padding(.horizontal)
-
-                        navigationSections
-                        
-                        monthlyCleanupSection
-                            .padding(.horizontal)
-                        
                         Spacer(minLength: 20)
                     }
                     .padding(.vertical, 16)
@@ -35,8 +31,8 @@ struct HomeView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("홈")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(AppTheme.pureWhite)
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
             }
             // NavigationStack 내부 콘텐츠에 onAppear을 붙여야
@@ -103,31 +99,33 @@ struct HomeView: View {
         RecentPhotoCard(photoManager: photoManager)
     }
 
-    // 4. 주요 네비게이션 링크 섹션 분리
+    // 4. 정리 메뉴 — 한 장의 카드 안에 두 줄
     private var navigationSections: some View {
-        Group {
-            NavigationLink(destination: ContentView(initialTab: 1)) {
-                GlassSectionCard(
-                    title: "모든 사진",
-                    subtitle: "필요 없는 사진을 손쉽게 정리",
-                    icon: "photo.stack",
-                    count: photoManager.allPhotos.count,
-                    isLoading: photoManager.isLoadingList
+        VStack(spacing: 0) {
+            NavigationLink(destination: ContentView(initialTab: 0)) {
+                HomeMenuRow(
+                    title: "유사 사진",
+                    subtitle: "비슷한 사진을 묶어 한 번에 정리",
+                    icon: "square.on.square",
+                    countText: photoManager.groupedPhotos.isEmpty ? nil : "\(photoManager.groupedPhotos.count)그룹",
+                    isLoading: photoManager.isAnalyzing
                 )
             }
 
-            NavigationLink(destination: ContentView(initialTab: 0)) {
-                GlassSectionCard(
-                    title: "유사 사진",
-                    subtitle: "비슷한 사진들을 모아서 빠르게 확인",
-                    icon: "square.on.square.dashed",
-                    count: photoManager.groupedPhotos.reduce(0) { $0 + $1.count },
-                    isLoading: photoManager.isAnalyzing
+            HomeRowDivider()
+
+            NavigationLink(destination: ContentView(initialTab: 1)) {
+                HomeMenuRow(
+                    title: "모든 사진",
+                    subtitle: "한 장씩 넘기며 정리",
+                    icon: "photo",
+                    countText: photoManager.allPhotos.isEmpty ? nil : "\(photoManager.allPhotos.count.formatted())장",
+                    isLoading: photoManager.isLoadingList
                 )
             }
         }
         .buttonStyle(.plain)
-        .padding(.horizontal)
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
     
     // 5. 월별 정리 섹션
@@ -152,57 +150,48 @@ private struct RecentPhotoCard: View {
             }
         } label: {
             VStack(alignment: .leading, spacing: 12) {
-                // 헤더
                 HStack {
                     Text("최근 사진")
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundColor(.white)
-                    
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
+
                     Spacer()
-                    
-                    Image(systemName: "arrow.right.circle.fill")
-                        .font(.system(size: 20))
-                        .foregroundStyle(AppTheme.dualGradient)
+
+                    Text("정리하기")
+                        .font(AppTheme.Typography.body)
+                        .foregroundStyle(AppTheme.accent)
                 }
-                
+
                 // 썸네일 이미지 (화면 너비에 맞게 크게)
                 if let thumbnail = thumbnail {
-                    Image(uiImage: thumbnail)
-                        .resizable()
-                        .scaledToFill()
+                    Color.clear
                         .frame(maxWidth: .infinity)
                         .frame(height: 200)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(AppTheme.gracefulGold.opacity(0.3), lineWidth: 1.5)
+                            Image(uiImage: thumbnail)
+                                .resizable()
+                                .scaledToFill()
                         )
-                        .shadow(color: AppTheme.gracefulGold.opacity(0.15), radius: 12, y: 4)
+                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous))
                 } else {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(AppTheme.lightPurple.opacity(0.15))
+                    RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
+                        .fill(AppTheme.card)
                         .frame(maxWidth: .infinity)
                         .frame(height: 200)
                         .overlay(
                             VStack(spacing: 8) {
                                 ProgressView()
-                                    .tint(.white.opacity(0.5))
+                                    .tint(AppTheme.textSecondary)
                                 Text("사진 불러오는 중...")
-                                    .font(.caption)
-                                    .foregroundColor(.white.opacity(0.4))
+                                    .font(AppTheme.Typography.caption)
+                                    .foregroundStyle(AppTheme.textTertiary)
                             }
                         )
                 }
-                
-                // 하단 텍스트
-                Text("방금 찍은 사진을 바로 정리해보세요")
-                    .font(.caption)
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.6))
             }
-            .padding(16)
-            .background(GlassCard(cornerRadius: 16))
             .contentShape(Rectangle())
         }
+        .accessibilityLabel("최근 사진 정리하기")
         .buttonStyle(.plain)
         .onAppear {
             loadRecentPhoto()
@@ -328,56 +317,60 @@ private struct RecentPhotoCard: View {
     }
 }
 
-private struct GlassSectionCard: View {
+/// 홈 카드 안의 한 줄 — 골드 아이콘, 제목·설명, 오른쪽 개수
+private struct HomeMenuRow: View {
     let title: String
     let subtitle: String
     let icon: String
-    let count: Int
+    var countText: String? = nil
     var isLoading: Bool = false
+    var iconColor: Color = AppTheme.accent
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(AppTheme.goldenGradient)
-                .frame(width: 36, height: 36)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(AppTheme.lightPurple.opacity(0.3), lineWidth: 1)
-                )
+                .font(.system(size: 20, weight: .regular))
+                .foregroundStyle(iconColor)
+                .frame(width: 28)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.headline)
+                    .foregroundStyle(AppTheme.textPrimary)
                 Text(subtitle)
-                    .font(.caption)
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.7))
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
             }
 
             Spacer()
 
-            // 개수 표시
-            HStack(spacing: 6) {
-                if isLoading {
-                    ProgressView()
-                        .tint(AppTheme.lightPurple.opacity(0.6))
-                        .scaleEffect(0.7)
-                } else if count > 0 {
-                    Text("\(count)")
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
-                        .foregroundStyle(AppTheme.dualGradient)
-                        .monospacedDigit()
-                }
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.5))
+            if isLoading {
+                ProgressView()
+                    .tint(AppTheme.textSecondary)
+                    .scaleEffect(0.7)
+            } else if let countText {
+                Text(countText)
+                    .font(AppTheme.Typography.body)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .monospacedDigit()
             }
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(AppTheme.textTertiary)
         }
         .padding(16)
-        .background(GlassCard(cornerRadius: 16))
         .contentShape(Rectangle())
+    }
+}
+
+/// 카드 안 줄 사이 구분선 (아이콘 뒤부터)
+private struct HomeRowDivider: View {
+    var body: some View {
+        Rectangle()
+            .fill(AppTheme.hairline)
+            .frame(height: 1)
+            .padding(.leading, 56)
     }
 }
 
@@ -399,13 +392,55 @@ private struct MonthlyCleanupSection: View {
     @ObservedObject var photoManager: PhotoManager
     @State private var monthlyData: [MonthData] = []
     @State private var shouldReload: Bool = false
-    
+    /// 월별 목록 펼침 여부 — 달이 많으면 홈이 길어지므로 기본은 접어 두고, 마지막 상태를 기억한다
+    @AppStorage("homeMonthsExpanded") private var isExpanded = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // 월별 리스트
-            ForEach(monthlyData) { data in
-                MonthCard(data: data)
+        Group {
+        if !monthlyData.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                // 제목 줄 전체를 누르면 접기/펼치기
+                Button {
+                    withAnimation(AppTheme.Motion.quick) { isExpanded.toggle() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("월별로 보기")
+                            .font(AppTheme.Typography.headline.weight(.bold))
+                            .foregroundStyle(AppTheme.textPrimary)
+
+                        Spacer()
+
+                        Text("\(monthlyData.count)개월")
+                            .font(AppTheme.Typography.body)
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .monospacedDigit()
+
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(AppTheme.textTertiary)
+                            .rotationEffect(.degrees(isExpanded ? 0 : -90))
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("월별로 보기, \(monthlyData.count)개월")
+                .accessibilityValue(isExpanded ? "펼쳐짐" : "접힘")
+                .accessibilityHint(isExpanded ? "누르면 목록을 접습니다" : "누르면 목록을 펼칩니다")
+
+                if isExpanded {
+                    // 한 장의 카드 안에 달마다 한 줄
+                    VStack(spacing: 0) {
+                        ForEach(Array(monthlyData.enumerated()), id: \.element.id) { index, data in
+                            if index > 0 { HomeRowDivider() }
+                            MonthCard(data: data)
+                        }
+                    }
+                    .background(GlassCard(cornerRadius: AppTheme.Radius.card))
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
             }
+        }
         }
         .onAppear {
             // 항상 최신 데이터로 재로드
@@ -430,52 +465,19 @@ private struct MonthlyCleanupSection: View {
     }
 }
 
-// MARK: - 개별 월 카드 (GlassSectionCard 스타일)
+// MARK: - 개별 월 줄 (홈 카드 안의 한 줄)
 private struct MonthCard: View {
     let data: MonthData
     
     var body: some View {
         NavigationLink(destination: ContentView(initialTab: 1, year: data.year, month: data.month)) {
-            HStack(spacing: 14) {
-                // 좌측: 캘린더 아이콘
-                Image(systemName: "calendar")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(AppTheme.purpleLavenderGradient)
-                    .frame(width: 36, height: 36)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(AppTheme.lightPurple.opacity(0.3), lineWidth: 1)
-                    )
-                
-                // 중앙: 년월 표시
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(data.displayText)
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundColor(.white)
-                    Text(formatMonthSubtitle(data))
-                        .font(.caption)
-                        .foregroundColor(AppTheme.gracefulGold.opacity(0.7))
-                }
-                
-                Spacer()
-                
-                // 우측: 사진 개수
-                HStack(spacing: 6) {
-                    if data.photoCount > 0 {
-                        Text("\(data.photoCount)")
-                            .font(.system(size: 17, weight: .bold, design: .rounded))
-                            .foregroundStyle(AppTheme.purpleLavenderGradient)
-                            .monospacedDigit()
-                    }
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(AppTheme.gracefulGold.opacity(0.5))
-                }
-            }
-            .padding(16)
-            .background(GlassCard(cornerRadius: 16))
-            .contentShape(Rectangle())
+            HomeMenuRow(
+                title: data.displayText,
+                subtitle: formatMonthSubtitle(data),
+                icon: "calendar",
+                countText: data.photoCount > 0 ? "\(data.photoCount.formatted())장" : nil,
+                iconColor: AppTheme.textSecondary
+            )
         }
         .buttonStyle(.plain)
     }

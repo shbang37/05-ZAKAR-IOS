@@ -68,7 +68,7 @@ struct GroupCompareView: View {
                                 isCleaned: decision.cleaned,
                                 cleanedCount: session.cleanedCount,
                                 savedMB: session.savedMB)
-            Divider().overlay(AppTheme.divider)
+            Divider().overlay(AppTheme.hairline)
 
             ScrollView {
                 thumbnailGrid(decision)
@@ -246,7 +246,7 @@ struct GroupCompareView: View {
         .overlay {
             if index == focusedIndex {
                 RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(Color.white.opacity(0.9), lineWidth: 2)
+                    .strokeBorder(AppTheme.textPrimary, lineWidth: 2)
                     .padding(-3)
             }
         }
@@ -259,16 +259,16 @@ struct GroupCompareView: View {
         VStack(spacing: 16) {
             Image(systemName: "checkmark.seal.fill")
                 .font(.system(size: 52))
-                .foregroundStyle(AppTheme.gracefulGold)
+                .foregroundStyle(AppTheme.accent)
             Text("모든 그룹을 정리했어요")
                 .font(.title.weight(.bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.textPrimary)
             Text("이번 세션 \(session.cleanedCount)장 정리 · \(String(format: "%.0f", session.savedMB))MB 확보")
                 .font(.title3)
-                .foregroundStyle(AppTheme.subText)
+                .foregroundStyle(AppTheme.textSecondary)
             Text("휴지통을 비우면 실제 저장 공간이 확보됩니다.")
                 .font(.callout)
-                .foregroundStyle(AppTheme.subText.opacity(0.8))
+                .foregroundStyle(AppTheme.textSecondary.opacity(0.8))
             if session.canGoBack {
                 Button { session.goBack() } label: {
                     Text("←  이전 그룹 다시 보기  A")
@@ -276,7 +276,7 @@ struct GroupCompareView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(AppTheme.gracefulGold)
+                .foregroundStyle(AppTheme.accent)
                 .padding(.top, 8)
             }
         }
@@ -298,26 +298,26 @@ private struct GroupProgressHeader: View {
             HStack {
                 Text("그룹 \(current)/\(total)")
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.textPrimary)
                 if isCleaned {
                     Text("정리됨 · 바꾸고 다시 반영할 수 있어요")
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Capsule().fill(AppTheme.gracefulGold.opacity(0.2)))
-                        .foregroundStyle(AppTheme.gracefulGold)
+                        .background(Capsule().fill(AppTheme.accent.opacity(0.2)))
+                        .foregroundStyle(AppTheme.accent)
                 }
                 Text("⏎ 정리 · ↑ 삭제 예정 · ↓ 유지 · ←→ 이동 · R 대표 지정 · F 즐겨찾기 · Space 확대 · A 이전 · S 건너뛰기 · ⌘Z 되돌리기")
                     .font(.caption)
-                    .foregroundStyle(AppTheme.subText.opacity(0.7))
+                    .foregroundStyle(AppTheme.textSecondary.opacity(0.7))
                 Spacer()
                 if cleanedCount > 0 {
                     Text("이번 세션 \(cleanedCount)장 정리 · \(String(format: "%.0f", savedMB))MB 확보")
                         .font(.callout)
-                        .foregroundStyle(AppTheme.gracefulGold)
+                        .foregroundStyle(AppTheme.accent)
                 }
             }
             ProgressView(value: Double(current), total: Double(max(total, 1)))
-                .tint(AppTheme.gracefulGold)
+                .tint(AppTheme.accent)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 16)
@@ -343,7 +343,7 @@ private struct GroupActionBar: View {
                     .contentShape(Rectangle())   // 글자 사이 빈 곳도 눌리게
             }
             .buttonStyle(.plain)
-            .foregroundStyle(AppTheme.subText)
+            .foregroundStyle(AppTheme.textSecondary)
             .opacity(canGoBack ? 1 : 0.35)
             .disabled(!canGoBack)
 
@@ -353,7 +353,7 @@ private struct GroupActionBar: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(AppTheme.subText)
+            .foregroundStyle(AppTheme.textSecondary)
 
             Spacer()
 
@@ -362,9 +362,9 @@ private struct GroupActionBar: View {
                 Text("대표만 남기기 (\(deleteCount)장)")
                     .fontWeight(.medium)
                     .padding(.horizontal, 18).padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 10).stroke(AppTheme.gracefulGold, lineWidth: 1.5))
+                    .background(RoundedRectangle(cornerRadius: 10).stroke(AppTheme.accent, lineWidth: 1.5))
                     .contentShape(RoundedRectangle(cornerRadius: 10))
-                    .foregroundStyle(AppTheme.gracefulGold)
+                    .foregroundStyle(AppTheme.accent)
             }
             .buttonStyle(.plain)
 
@@ -373,13 +373,13 @@ private struct GroupActionBar: View {
                 Text("⏎  정리 (\(selectedDeleteCount)장)")
                     .fontWeight(.semibold)
                     .padding(.horizontal, 20).padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(AppTheme.gracefulGold))
-                    .foregroundStyle(AppTheme.deepPurple)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(AppTheme.accent))
+                    .foregroundStyle(AppTheme.onAccent)
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 16)
-        .background(.ultraThinMaterial)
+        .background(AppTheme.card)
     }
 }

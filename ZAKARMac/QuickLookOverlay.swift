@@ -34,7 +34,7 @@ struct QuickLookOverlay: View {
                             .interpolation(.high)
                             .scaledToFit()
                     } else {
-                        ProgressView().tint(AppTheme.gracefulGold)
+                        ProgressView().tint(AppTheme.accent)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -22,7 +22,7 @@ struct AlbumDetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider().overlay(AppTheme.divider)
+            Divider().overlay(AppTheme.hairline)
             grid
         }
         // 앨범을 바꾸거나 사진이 추가되면 다시 읽는다
@@ -34,10 +34,10 @@ struct AlbumDetailView: View {
         HStack {
             Text(album.title)
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.textPrimary)
             Text("\(assets.count)장")
                 .font(.callout)
-                .foregroundStyle(AppTheme.subText)
+                .foregroundStyle(AppTheme.textSecondary)
             Spacer()
         }
         .padding(.horizontal, 20)
@@ -53,7 +53,7 @@ struct AlbumDetailView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                         .overlay {
                             RoundedRectangle(cornerRadius: 6)
-                                .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                                .strokeBorder(AppTheme.hairline, lineWidth: 1)
                         }
                         .overlay(alignment: .bottomLeading) {
                             if appState.isFavorite(asset.localIdentifier) {
@@ -78,7 +78,7 @@ struct AlbumDetailView: View {
         .overlay(alignment: .center) {
             if assets.isEmpty {
                 if isLoading {
-                    ProgressView().tint(AppTheme.gracefulGold)
+                    ProgressView().tint(AppTheme.accent)
                 } else {
                     MacPlaceholderView(systemImage: "folder",
                                        title: "앨범이 비어 있습니다",

@@ -36,7 +36,7 @@ struct SidebarView: View {
                     if favoriteCount > 0 {
                         Text("\(favoriteCount)")
                             .font(.caption)
-                            .foregroundStyle(AppTheme.subText.opacity(0.8))
+                            .foregroundStyle(AppTheme.textSecondary.opacity(0.8))
                     }
                 }
                 .tag(MacDestination.favorites)
@@ -50,11 +50,11 @@ struct SidebarView: View {
                             Spacer()
                             Text("\(album.assetCount)")
                                 .font(.caption)
-                                .foregroundStyle(AppTheme.subText.opacity(0.8))
+                                .foregroundStyle(AppTheme.textSecondary.opacity(0.8))
                             if index < 9 {
                                 Text("⌘\(index + 1)")
                                     .font(.caption)
-                                    .foregroundStyle(AppTheme.subText)
+                                    .foregroundStyle(AppTheme.textSecondary)
                             }
                         }
                         .tag(MacDestination.album(id: album.id))
@@ -77,7 +77,7 @@ struct SidebarView: View {
                         appState.showNewAlbum = true
                     } label: {
                         Label("새 앨범…", systemImage: "plus")
-                            .foregroundStyle(AppTheme.subText)
+                            .foregroundStyle(AppTheme.textSecondary)
                     }
                     .buttonStyle(.plain)
                 } label: {
@@ -86,7 +86,7 @@ struct SidebarView: View {
                         Spacer()
                         Text("\(photoManager.albums.count)")
                             .font(.caption)
-                            .foregroundStyle(AppTheme.subText.opacity(0.8))
+                            .foregroundStyle(AppTheme.textSecondary.opacity(0.8))
                     }
                     .contentShape(Rectangle())
                     // 화살표뿐 아니라 "앨범" 글자를 눌러도 열리고 닫히게
@@ -160,10 +160,10 @@ private struct GoldBadge: View {
     var body: some View {
         Text("\(count)")
             .font(.caption.weight(.bold))
-            .foregroundStyle(AppTheme.deepPurple)
+            .foregroundStyle(AppTheme.onAccent)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
-            .background(Capsule().fill(AppTheme.gracefulGold))
+            .background(Capsule().fill(AppTheme.accent))
             .scaleEffect(scale)
             .onChange(of: pulse) { _, _ in
                 guard !reduceMotion else { return }
@@ -183,14 +183,14 @@ private struct AnalysisProgressIndicator: View {
                 ProgressView().controlSize(.small)
                 Text("유사 분석 중… \(groupCount)개 그룹")
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.textPrimary)
             }
             Text("완료된 그룹부터 바로 정리할 수 있어요")
                 .font(.caption2)
-                .foregroundStyle(AppTheme.subText)
+                .foregroundStyle(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(.ultraThinMaterial)
+        .background(AppTheme.card)
     }
 }

@@ -54,16 +54,16 @@ struct RootView: View {
         // 초기화가 완료될 때까지 Fallback UI만 표시
         if !initializationComplete {
             return AnyView(
-                Color.black
+                AppTheme.background
                     .ignoresSafeArea()
                     .overlay(
                         VStack(spacing: 16) {
                             ProgressView()
-                                .tint(.white)
+                                .tint(AppTheme.textSecondary)
                                 .scaleEffect(1.2)
                             Text("ZAKAR 시작 중...")
                                 .font(.system(size: 14, weight: .medium))
-                                .foregroundColor(.white.opacity(0.7))
+                                .foregroundStyle(AppTheme.textSecondary)
                         }
                     )
                     .task {
@@ -119,22 +119,22 @@ struct SplashView: View {
     var body: some View {
         let _ = print("🟣 ZAKAR Log: SplashView.body - Rendering SplashView")
         return ZStack {
-            Color.black.ignoresSafeArea()
+            AppTheme.background.ignoresSafeArea()
             VStack(spacing: 14) {
                 ZStack {
                     Circle()
-                        .fill(.ultraThinMaterial)
+                        .fill(AppTheme.card)
                         .frame(width: 80, height: 80)
-                        .overlay(Circle().stroke(Color.white.opacity(0.15), lineWidth: 1))
+                        .overlay(Circle().stroke(AppTheme.hairline, lineWidth: 1))
                     Image(systemName: "photo.on.rectangle.angled")
                         .resizable()
                         .scaledToFit()
                         .frame(width: 40, height: 40)
-                        .foregroundColor(.white)
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
                 Text("ZAKAR")
                     .font(.system(size: 26, weight: .black, design: .rounded))
-                    .foregroundColor(.white)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .tracking(4)
             }
             .scaleEffect(scale)

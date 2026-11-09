@@ -31,7 +31,7 @@ struct TrashView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider().overlay(AppTheme.divider)
+            Divider().overlay(AppTheme.hairline)
             if photoManager.trashAssets.isEmpty {
                 MacPlaceholderView(systemImage: "trash",
                                    title: "휴지통이 비어 있습니다",
@@ -51,22 +51,22 @@ struct TrashView: View {
         HStack {
             Text("휴지통")
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.textPrimary)
             Text("\(photoManager.trashAssets.count)장")
                 .font(.callout)
-                .foregroundStyle(AppTheme.subText)
+                .foregroundStyle(AppTheme.textSecondary)
             Spacer()
             if !selected.isEmpty {
                 Text("\(selected.count)장 선택")
                     .font(.callout.weight(.medium))
-                    .foregroundStyle(AppTheme.gracefulGold)
+                    .foregroundStyle(AppTheme.accent)
                 Button { selected.removeAll() } label: {
                     Text("선택 해제")
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(AppTheme.subText)
+                .foregroundStyle(AppTheme.textSecondary)
             }
             if !photoManager.trashAssets.isEmpty {
                 Button { restoreAll() } label: {
@@ -75,14 +75,14 @@ struct TrashView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(AppTheme.gracefulGold)
+                .foregroundStyle(AppTheme.accent)
                 Button { confirmingEmpty = true } label: {
                     Text(selected.isEmpty ? "비우기" : "선택 영구 삭제")
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.red)
+                .foregroundStyle(AppTheme.destructive)
             }
         }
         .padding(.horizontal, 24)
@@ -98,13 +98,13 @@ struct TrashView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                         .overlay {
                             RoundedRectangle(cornerRadius: 6)
-                                .strokeBorder(isSelected ? AppTheme.gracefulGold : Color.white.opacity(0.1),
+                                .strokeBorder(isSelected ? AppTheme.accent : AppTheme.hairline,
                                               lineWidth: isSelected ? 3 : 1)
                         }
                         .overlay(alignment: .topTrailing) {
                             if isSelected {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(AppTheme.gracefulGold)
+                                    .foregroundStyle(AppTheme.accent)
                                     .background(Circle().fill(.black.opacity(0.4)))
                                     .padding(6)
                             }
@@ -121,11 +121,11 @@ struct TrashView: View {
                                 Label("복원", systemImage: "arrow.uturn.backward")
                                     .font(.callout.weight(.semibold))
                                     .padding(.horizontal, 16).padding(.vertical, 7)
-                                    .background(Capsule().fill(AppTheme.gracefulGold))
+                                    .background(Capsule().fill(AppTheme.accent))
                                     .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
-                            .foregroundStyle(AppTheme.deepPurple)
+                            .foregroundStyle(AppTheme.onAccent)
                             .help("휴지통에서 꺼내기 (⌘Z로 되돌리기)")
                             .padding(8)
                         }

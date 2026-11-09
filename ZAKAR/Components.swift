@@ -2,78 +2,67 @@ import SwiftUI
 import Photos
 import Combine   // ThumbnailPrefetcher의 ObservableObject 기본 구현
 
-// MARK: - 1. 유사 사진 그룹 카드 (글래스모피즘)
+// MARK: - 1. 유사 사진 그룹 카드
 struct SimilarityGroupRow: View {
     let group: [PHAsset]
     var onImageTap: (Int) -> Void
 
+    private static let dateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "ko_KR")
+        f.dateFormat = "yyyy년 M월 d일"
+        return f
+    }()
+
+    private var title: String {
+        guard let date = group.first?.creationDate else { return "유사 사진" }
+        return Self.dateFormatter.string(from: date)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                Image(systemName: "square.on.square.dashed")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.7))
-
-                Text("\(group.count)장의 유사 사진")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
-
-                if group.count >= 3 {
-                    Text("중복 주의")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(
-                            Capsule().fill(Color.red.opacity(0.75))
-                        )
-                }
+                Text(title)
+                    .font(AppTheme.Typography.headline)
+                    .foregroundStyle(AppTheme.textPrimary)
 
                 Spacer()
 
+                Text("\(group.count)장")
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .monospacedDigit()
+
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.35))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(AppTheme.textTertiary)
             }
-            .padding(.horizontal, 2)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     ForEach(Array(group.enumerated()), id: \.element.localIdentifier) { index, asset in
                         // 썸네일 개별 그림자 금지 — 행당 썸네일 수 × 행 수만큼
                         // 오프스크린 렌더링이 쌓여 리스트 스크롤이 끊김
                         AssetThumbnail(asset: asset, size: ThumbnailCache.rowSize)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(Color.white.opacity(0.12), lineWidth: 0.5)
-                            )
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous))
                             .onTapGesture { onImageTap(index) }
                     }
                 }
-                .padding(.horizontal, 2)
             }
         }
         .padding(16)
-        // GlassCard(Material 블러 + 그림자 2개)는 행마다 오프스크린 렌더링을 강제해
-        // 그룹이 수십 개일 때 스크롤이 끊김 — 동일 톤의 경량 배경으로 대체
+        // GlassCard(Material 블러 + 그림자)는 행마다 오프스크린 렌더링을 강제해
+        // 그룹이 수십 개일 때 스크롤이 끊김 — 불투명 카드 면 한 겹으로
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            AppTheme.gracefulGold.opacity(0.12),
-                            AppTheme.goldenRose.opacity(0.08)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
+            RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
+                .fill(AppTheme.card)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .stroke(AppTheme.gracefulGold.opacity(0.25), lineWidth: 1.0)
+                    RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
+                        .stroke(AppTheme.hairline, lineWidth: 1)
                 )
         )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(title), 유사 사진 \(group.count)장")
     }
 }
 
@@ -88,27 +77,31 @@ struct TrashBucketButton: View {
             print("ZAKAR Log: TrashBucketButton clicked, count: \(count)")
             action()
         }) {
-            HStack(spacing: 5) {
-                Image(systemName: count > 0 ? "trash.fill" : "trash")
-                    .font(.system(size: 15, weight: .semibold))
-                Text("\(count)")
-                    .font(.system(size: 13, weight: .bold, design: .monospaced))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .foregroundColor(count > 0 ? .red : .white.opacity(0.5))
-            .padding(.vertical, 8)
-            .padding(.horizontal, 13)
-            .background(
-                Capsule()
-                    .fill(count > 0 ? Color.red.opacity(0.18) : Color.white.opacity(0.08))
-                    .overlay(
-                        Capsule()
-                            .stroke(count > 0 ? Color.red.opacity(0.4) : Color.white.opacity(0.1), lineWidth: 0.5)
-                    )
-            )
-            .scaleEffect(scale)
+            // 카드 면 위 휴지통 + 개수 배지 (삭제 색은 배지에만)
+            Image(systemName: "trash")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(AppTheme.textPrimary)
+                .frame(width: 44, height: 44)
+                .background(
+                    RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                        .fill(AppTheme.card)
+                )
+                .overlay(alignment: .topTrailing) {
+                    if count > 0 {
+                        Text("\(count)")
+                            .font(AppTheme.Typography.badge.weight(.bold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .foregroundStyle(AppTheme.onAccent)
+                            .padding(.horizontal, 5)
+                            .frame(minWidth: 20, minHeight: 20)
+                            .background(Capsule().fill(AppTheme.destructive))
+                            .offset(x: 6, y: -6)
+                    }
+                }
+                .scaleEffect(scale)
         }
+        .accessibilityLabel(count > 0 ? "휴지통 열기, \(count)장" : "휴지통 열기")
         .onChange(of: count) { _, _ in
             withAnimation(.spring(response: 0.28, dampingFraction: 0.45)) { scale = 1.22 }
             Task {
@@ -141,7 +134,7 @@ struct AssetThumbnail: View {
                 // 로딩 플레이스홀더에 ProgressView 금지 — 빠른 스크롤 시
                 // 수십 개의 스피너 애니메이션이 동시에 돌며 프레임을 잡아먹음
                 Rectangle()
-                    .fill(Color.white.opacity(0.06))
+                    .fill(AppTheme.card)
             }
         }
         .frame(width: size, height: size)
@@ -198,7 +191,7 @@ struct TrashView: View {
     var body: some View {
         NavigationView {
             ZStack {
-                Color.black.ignoresSafeArea()
+                AppTheme.background.ignoresSafeArea()
 
                 VStack(spacing: 0) {
                     Group {
@@ -215,11 +208,11 @@ struct TrashView: View {
             }
             .navigationTitle("임시 휴지통")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+            .toolbarBackground(AppTheme.card, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("닫기") { dismiss() }
-                        .foregroundColor(.white)
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
                 if !trashAssets.isEmpty {
                     ToolbarItem(placement: .navigationBarTrailing) {
@@ -230,8 +223,8 @@ struct TrashView: View {
                                 selectedIDs = Set(trashAssets.map { $0.localIdentifier })
                             }
                         }
-                        .font(.system(size: 14))
-                        .foregroundColor(.white.opacity(0.8))
+                        .font(AppTheme.Typography.body)
+                        .foregroundStyle(AppTheme.accent)
                     }
                 }
             }
@@ -247,10 +240,10 @@ struct TrashView: View {
         VStack(spacing: 14) {
             Image(systemName: "trash.slash")
                 .font(.system(size: 40, weight: .light))
-                .foregroundColor(.white.opacity(0.3))
+                .foregroundStyle(AppTheme.textTertiary)
             Text("휴지통이 비어 있습니다")
-                .font(.system(size: 15))
-                .foregroundColor(.white.opacity(0.4))
+                .font(AppTheme.Typography.body)
+                .foregroundStyle(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -263,10 +256,10 @@ struct TrashView: View {
                     let isSelected = selectedIDs.contains(asset.localIdentifier)
                     ZStack(alignment: .topTrailing) {
                         AssetThumbnail(asset: asset, size: 110)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous))
                             .overlay(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .stroke(isSelected ? Color.blue : Color.clear, lineWidth: 2)
+                                RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous)
+                                    .stroke(isSelected ? AppTheme.accent : Color.clear, lineWidth: 2)
                             )
                             .opacity(isSelected ? 0.75 : 1.0)
                             .onTapGesture {
@@ -278,7 +271,7 @@ struct TrashView: View {
 
                         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                             .font(.system(size: 20, weight: .semibold))
-                            .foregroundColor(isSelected ? .blue : .white.opacity(0.6))
+                            .foregroundStyle(isSelected ? AppTheme.accent : AppTheme.textPrimary.opacity(0.7))
                             .shadow(color: .black.opacity(0.5), radius: 3)
                             .padding(6)
                     }
@@ -301,12 +294,12 @@ struct TrashView: View {
                 trashAssets.removeAll { idsToRemove.contains($0.localIdentifier) }
                 selectedIDs.removeAll()
             }
+            .font(AppTheme.Typography.body.weight(.medium))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
-            .background(Color.white.opacity(0.1))
-            .foregroundColor(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(Color.white.opacity(0.15), lineWidth: 0.5))
+            .background(AppTheme.elevated)
+            .foregroundStyle(AppTheme.textPrimary)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
             .disabled(trashAssets.isEmpty)
 
             let deleteLabel = hasSelection ? "선택 삭제 (\(selectedIDs.count))" : "전체 삭제"
@@ -338,16 +331,17 @@ struct TrashView: View {
                     }
                 }
             }
+            .font(AppTheme.Typography.body.weight(.medium))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
-            .background(trashAssets.isEmpty ? Color.white.opacity(0.05) : Color.red.opacity(0.75))
-            .foregroundColor(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .background(trashAssets.isEmpty ? AppTheme.card : AppTheme.destructive)
+            .foregroundStyle(trashAssets.isEmpty ? AppTheme.textTertiary : AppTheme.onAccent)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
             .disabled(trashAssets.isEmpty)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(.ultraThinMaterial)
+        .background(AppTheme.card)
     }
 }
 
@@ -364,174 +358,37 @@ extension View {
 struct PremiumBackground: View {
     var style: BackgroundStyle = .warm
 
+    /// 예전 그라데이션 종류. 다크 규칙(차콜 단색 바탕)으로 바꾸면서 모두 같은 바탕을 쓴다 — 호출부 호환용으로 남김
     enum BackgroundStyle {
-        case warm       // 골든-코랄 따뜻한 배경
-        case cool       // 퍼플-시안 시원한 배경
-        case deep       // 깊은 퍼플 배경
+        case warm
+        case cool
+        case deep
     }
-    
+
     var body: some View {
-        ZStack {
-            // Base gradient
-            baseGradient
-                .ignoresSafeArea()
-            
-            // Radial overlay for depth
-            RadialGradient(
-                colors: [
-                    Color.clear,
-                    overlayColor
-                ],
-                center: .center,
-                startRadius: 100,
-                endRadius: 600
-            )
-            .ignoresSafeArea()
-            .blendMode(.multiply)
-            .opacity(0.6)
-        }
-    }
-    
-    private var baseGradient: LinearGradient {
-        switch style {
-        case .warm:
-            return LinearGradient(
-                colors: [
-                    AppTheme.deepPurple,
-                    AppTheme.midPurple,
-                    AppTheme.goldenRose.opacity(0.12)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case .cool:
-            return LinearGradient(
-                colors: [
-                    AppTheme.deepPurple,
-                    AppTheme.midPurple,
-                    AppTheme.lavender.opacity(0.10)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case .deep:
-            return LinearGradient(
-                colors: [
-                    AppTheme.deepPurple,
-                    AppTheme.midPurple
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-    }
-    
-    private var overlayColor: Color {
-        switch style {
-        case .warm:
-            return AppTheme.goldenRose.opacity(0.25)
-        case .cool:
-            return AppTheme.lavender.opacity(0.20)
-        case .deep:
-            return AppTheme.deepPurple.opacity(0.5)
-        }
+        AppTheme.background.ignoresSafeArea()
     }
 }
 
 // MARK: - 5. Premium Liquid Glass Card
 struct GlassCard: View {
-    var cornerRadius: CGFloat = 20
+    var cornerRadius: CGFloat = AppTheme.Radius.card
     var style: GlassStyle = .premium
 
+    /// 예전 유리 질감 종류. 다크 규칙(그림자·블러 대신 밝기 단계)으로 바꾸면서
+    /// 모두 카드 면 + 옅은 테두리 한 겹으로 그린다 — 호출부 호환용으로 남김
     enum GlassStyle {
-        case premium    // 골든-코랄 따뜻한 느낌
-        case cool       // 퍼플-시안 쿨톤 느낌
-        case subtle     // 미묘한 퍼플
+        case premium
+        case cool
+        case subtle
     }
-    
+
     var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(
-                LinearGradient(
-                    colors: gradientColors,
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
-            .background(
-                .ultraThinMaterial,
-                in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            )
+            .fill(AppTheme.card)
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(borderGradient, lineWidth: 1.0)
+                    .stroke(AppTheme.hairline, lineWidth: 1)
             )
-            .shadow(color: shadowColor, radius: 20, x: 0, y: 8)
-            .shadow(color: .black.opacity(0.2), radius: 12, x: 0, y: 4)
-    }
-    
-    private var gradientColors: [Color] {
-        switch style {
-        case .premium:
-            return [
-                AppTheme.gracefulGold.opacity(0.12),
-                AppTheme.goldenRose.opacity(0.08)
-            ]
-        case .cool:
-            return [
-                AppTheme.lightPurple.opacity(0.12),
-                AppTheme.lavender.opacity(0.08)
-            ]
-        case .subtle:
-            return [
-                AppTheme.midPurple.opacity(0.15),
-                AppTheme.deepPurple.opacity(0.10)
-            ]
-        }
-    }
-    
-    private var borderGradient: LinearGradient {
-        switch style {
-        case .premium:
-            return LinearGradient(
-                colors: [
-                    AppTheme.gracefulGold.opacity(0.5),
-                    AppTheme.goldenRose.opacity(0.4),
-                    AppTheme.lavender.opacity(0.3)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case .cool:
-            return LinearGradient(
-                colors: [
-                    AppTheme.lavender.opacity(0.5),
-                    AppTheme.lightPurple.opacity(0.4),
-                    AppTheme.gracefulGold.opacity(0.3)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case .subtle:
-            return LinearGradient(
-                colors: [
-                    Color.white.opacity(0.2),
-                    Color.white.opacity(0.1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-    }
-    
-    private var shadowColor: Color {
-        switch style {
-        case .premium:
-            return AppTheme.goldenRoseShadow(opacity: 0.15)
-        case .cool:
-            return AppTheme.lavenderShadow(opacity: 0.12)
-        case .subtle:
-            return AppTheme.purpleShadow(opacity: 0.1)
-        }
     }
 }

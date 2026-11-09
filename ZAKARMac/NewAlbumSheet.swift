@@ -18,7 +18,7 @@ struct NewAlbumSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("새 앨범")
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.textPrimary)
 
             TextField("앨범 이름", text: $name)
                 .textFieldStyle(.roundedBorder)
@@ -29,11 +29,11 @@ struct NewAlbumSheet: View {
             if let errorMessage {
                 Text(errorMessage)
                     .font(.callout)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(AppTheme.destructive)
             } else {
                 Text("만든 앨범은 리뷰 모드에서 ⌘1~9로 바로 이동 대상이 됩니다.")
                     .font(.caption)
-                    .foregroundStyle(AppTheme.subText)
+                    .foregroundStyle(AppTheme.textSecondary)
             }
 
             HStack {
@@ -47,7 +47,7 @@ struct NewAlbumSheet: View {
         }
         .padding(24)
         .frame(minWidth: 340)
-        .background(AppTheme.midPurple)
+        .background(AppTheme.elevated)
         .onAppear { fieldFocused = true }
     }
 

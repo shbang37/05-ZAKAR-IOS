@@ -53,7 +53,7 @@ struct ReviewView: View {
     private var content: some View {
         VStack(spacing: 0) {
             header
-            Divider().overlay(AppTheme.divider)
+            Divider().overlay(AppTheme.hairline)
             preview
             FilmstripView(session: session)
         }
@@ -75,37 +75,37 @@ struct ReviewView: View {
                 Label("모든 사진", systemImage: "chevron.left")
                     .font(.callout.weight(.medium))
                     .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(Capsule().fill(Color.white.opacity(0.08)))
+                    .background(Capsule().fill(AppTheme.elevated))
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(AppTheme.gracefulGold)
+            .foregroundStyle(AppTheme.accent)
             .help("모든 사진으로 돌아가기 (Esc)")
             .padding(.trailing, 6)
 
             Text("리뷰")
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.textPrimary)
             Text("\(session.currentIndex + 1) / \(photoManager.allPhotos.count)")
                 .font(.callout)
-                .foregroundStyle(AppTheme.subText)
+                .foregroundStyle(AppTheme.textSecondary)
             if let asset = session.current, appState.isFavorite(asset.localIdentifier) {
                 Label("즐겨찾기", systemImage: "heart.fill")
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(AppTheme.gracefulGold)
+                    .foregroundStyle(AppTheme.accent)
             }
             if let asset = session.current, isInTrash(asset) {
                 // ←로 돌아왔을 때 ↓로 살릴 수 있는 사진인지 바로 알 수 있게
                 Label("휴지통에 있음 · ↓ 살리기", systemImage: "trash.fill")
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Capsule().fill(Color.red.opacity(0.18)))
-                    .foregroundStyle(Color.red.opacity(0.95))
+                    .background(Capsule().fill(AppTheme.destructive.opacity(0.18)))
+                    .foregroundStyle(AppTheme.destructive)
             }
             Spacer()
             Text("↑ 휴지통 · ↓ 살리기 · ←→ 이동 · F 즐겨찾기 · ⌘1~9 앨범 · Space 확대 · ⌘Z 되돌리기 · Esc 돌아가기")
                 .font(.caption)
-                .foregroundStyle(AppTheme.subText.opacity(0.7))
+                .foregroundStyle(AppTheme.textSecondary.opacity(0.7))
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 14)
@@ -119,7 +119,7 @@ struct ReviewView: View {
                     .reportCardFrame(id: asset.localIdentifier, to: flyController)   // 흡입 시작 위치
                 Text(metadataText)
                     .font(.callout)
-                    .foregroundStyle(AppTheme.subText)
+                    .foregroundStyle(AppTheme.textSecondary)
                     .task(id: asset.localIdentifier) { metadataText = metadataLine(asset) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -274,7 +274,7 @@ private struct MacLargeImage: View {
             if let image {
                 Image(nsImage: image).resizable().scaledToFit()
             } else {
-                ProgressView().tint(AppTheme.gracefulGold)
+                ProgressView().tint(AppTheme.accent)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -323,7 +323,7 @@ private struct FilmstripView: View {
                 .padding(.vertical, 10)
             }
             .frame(height: cell + 20)
-            .background(.ultraThinMaterial)
+            .background(AppTheme.card)
             .onChange(of: session.currentIndex) { _, i in
                 withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(i, anchor: .center) }
             }
@@ -337,7 +337,7 @@ private struct FilmstripView: View {
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay {
                 RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(isCurrent ? AppTheme.gracefulGold : Color.white.opacity(0.1),
+                    .strokeBorder(isCurrent ? AppTheme.accent : AppTheme.hairline,
                                   lineWidth: isCurrent ? 3 : 1)
             }
             .overlay(alignment: .topTrailing) { statusIcon(asset, inTrash: inTrash) }
@@ -350,7 +350,7 @@ private struct FilmstripView: View {
     @ViewBuilder
     private func statusIcon(_ asset: PHAsset, inTrash: Bool) -> some View {
         if inTrash {
-            icon("trash.fill", .red)
+            icon("trash.fill", AppTheme.destructive)
         } else {
             nonTrashIcon(asset)
         }
@@ -362,10 +362,10 @@ private struct FilmstripView: View {
         case .deleted:
             EmptyView()   // 기록은 삭제지만 휴지통에 없음 = 살렸거나 휴지통에서 복원함
         case .moved:
-            icon("folder.fill", AppTheme.lavender)
+            icon("folder.fill", AppTheme.textSecondary)
         case .favorited, .none:
             if appState.isFavorite(asset.localIdentifier) {
-                icon("heart.fill", AppTheme.gracefulGold)
+                icon("heart.fill", AppTheme.accent)
             }
         }
     }
@@ -407,23 +407,23 @@ private struct KeyGuideOverlay: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("리뷰 모드 단축키")
                     .font(.title2.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.textPrimary)
                 ForEach(rows, id: \.0) { key, desc in
                     HStack(spacing: 16) {
                         Text(key)
                             .font(.system(.body, design: .monospaced).weight(.semibold))
-                            .foregroundStyle(AppTheme.gracefulGold)
+                            .foregroundStyle(AppTheme.accent)
                             .frame(width: 100, alignment: .leading)
                         Text(desc).foregroundStyle(.white.opacity(0.9))
                     }
                 }
                 Text("아무 키나 눌러 시작하세요")
                     .font(.callout)
-                    .foregroundStyle(AppTheme.subText)
+                    .foregroundStyle(AppTheme.textSecondary)
                     .padding(.top, 4)
             }
             .padding(32)
-            .background(RoundedRectangle(cornerRadius: 16).fill(AppTheme.midPurple))
+            .background(RoundedRectangle(cornerRadius: 16).fill(AppTheme.elevated))
         }
         .focusable()
         .focused($focused)

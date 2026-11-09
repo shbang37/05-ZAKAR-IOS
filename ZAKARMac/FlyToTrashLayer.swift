@@ -95,7 +95,7 @@ private struct FlyingItemView: View {
             if let image {
                 Image(nsImage: image).resizable().scaledToFill()
             } else {
-                RoundedRectangle(cornerRadius: 10).fill(AppTheme.darkPurple)
+                RoundedRectangle(cornerRadius: 10).fill(AppTheme.card)
             }
         }
         .frame(width: item.startFrame.width, height: item.startFrame.height)
@@ -109,7 +109,7 @@ private struct FlyingItemView: View {
     private func start() {
         loadThumbnail()
         // 흡입 비행 — iOS CleanUpView.flyToTrash 계승 (stiffness 240 / damping 26)
-        withAnimation(.interpolatingSpring(stiffness: 240, damping: 26)) {
+        withAnimation(AppTheme.Motion.flyToTrash()) {
             pos = target
             scale = 0.12
         }

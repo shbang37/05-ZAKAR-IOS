@@ -35,7 +35,7 @@ struct AllPhotosGridView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider().overlay(AppTheme.divider)
+            Divider().overlay(AppTheme.hairline)
             grid
         }
     }
@@ -44,36 +44,36 @@ struct AllPhotosGridView: View {
         HStack {
             Text("모든 사진")
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.textPrimary)
             Text("\(photoManager.allPhotos.count)장")
                 .font(.callout)
-                .foregroundStyle(AppTheme.subText)
+                .foregroundStyle(AppTheme.textSecondary)
             Spacer()
             if selection.isEmpty {
                 Text("클릭 선택 · ⌘클릭 추가 · 빈 곳 끌어 범위 선택 · 더블클릭 리뷰 · ⌫ 휴지통")
                     .font(.caption)
-                    .foregroundStyle(AppTheme.subText.opacity(0.7))
+                    .foregroundStyle(AppTheme.textSecondary.opacity(0.7))
             } else {
                 Text("\(selection.count)장 선택")
                     .font(.callout.weight(.medium))
-                    .foregroundStyle(AppTheme.gracefulGold)
+                    .foregroundStyle(AppTheme.accent)
                 Button { selection.removeAll(); anchorID = nil } label: {
                     Text("선택 해제")
                         .padding(.horizontal, 8).padding(.vertical, 6)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(AppTheme.subText)
+                .foregroundStyle(AppTheme.textSecondary)
             }
             Button { startReview() } label: {
                 Label("리뷰 시작  ⏎", systemImage: "eye")
                     .font(.callout.weight(.semibold))
                     .padding(.horizontal, 14).padding(.vertical, 7)
-                    .background(Capsule().fill(AppTheme.gracefulGold))
+                    .background(Capsule().fill(AppTheme.accent))
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(AppTheme.deepPurple)
+            .foregroundStyle(AppTheme.onAccent)
             .disabled(photoManager.allPhotos.isEmpty)
             .help("선택한 사진부터 한 장씩 보기 (없으면 첫 사진부터)")
             .padding(.leading, 8)
@@ -121,8 +121,8 @@ struct AllPhotosGridView: View {
             if photoManager.allPhotos.isEmpty {
                 if photoManager.isLoadingList {
                     ProgressView("사진 불러오는 중…")
-                        .tint(AppTheme.gracefulGold)
-                        .foregroundStyle(.white)
+                        .tint(AppTheme.accent)
+                        .foregroundStyle(AppTheme.textPrimary)
                 } else {
                     MacPlaceholderView(systemImage: "photo.on.rectangle.angled",
                                        title: "사진이 없습니다",
@@ -138,13 +138,13 @@ struct AllPhotosGridView: View {
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay {
                 RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(isSelected ? AppTheme.gracefulGold : Color.white.opacity(0.08),
+                    .strokeBorder(isSelected ? AppTheme.accent : AppTheme.hairline,
                                   lineWidth: isSelected ? 3 : 1)
             }
             .overlay(alignment: .topTrailing) {
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(AppTheme.gracefulGold)
+                        .foregroundStyle(AppTheme.accent)
                         .background(Circle().fill(.black.opacity(0.4)))
                         .padding(6)
                 }
@@ -225,8 +225,8 @@ struct AllPhotosGridView: View {
     private var marqueeRectangle: some View {
         if let rect = marquee {
             Rectangle()
-                .fill(AppTheme.gracefulGold.opacity(0.15))
-                .overlay(Rectangle().strokeBorder(AppTheme.gracefulGold, lineWidth: 1))
+                .fill(AppTheme.accent.opacity(0.15))
+                .overlay(Rectangle().strokeBorder(AppTheme.accent, lineWidth: 1))
                 .frame(width: rect.width, height: rect.height)
                 .offset(x: rect.minX, y: rect.minY)
                 .allowsHitTesting(false)
@@ -315,7 +315,7 @@ private struct DragCountBadge: View {
         Label("사진 \(count)장", systemImage: count > 1 ? "photo.stack" : "photo")
             .font(.callout.weight(.semibold))
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Capsule().fill(AppTheme.gracefulGold))
-            .foregroundStyle(AppTheme.deepPurple)
+            .background(Capsule().fill(AppTheme.accent))
+            .foregroundStyle(AppTheme.onAccent)
     }
 }

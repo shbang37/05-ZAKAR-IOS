@@ -19,7 +19,7 @@ struct AlbumPickerView: View {
     var body: some View {
         NavigationView {
             ZStack {
-                // 배경 (은혜의교회 퍼플)
+                // 배경 (차콜 단색)
                 PremiumBackground(style: .cool)
                     .ignoresSafeArea()
                 
@@ -44,8 +44,8 @@ struct AlbumPickerView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("앨범 선택")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
@@ -53,7 +53,7 @@ struct AlbumPickerView: View {
                     } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.7))
+                            .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
             }
@@ -70,10 +70,10 @@ struct AlbumPickerView: View {
             HStack {
                 Image(systemName: "info.circle.fill")
                     .font(.system(size: 14))
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.8))
+                    .foregroundStyle(AppTheme.textSecondary)
                 Text("업로드 방식")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.8))
+                    .font(AppTheme.Typography.body.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
             }
             
             VStack(alignment: .leading, spacing: 6) {
@@ -81,11 +81,12 @@ struct AlbumPickerView: View {
                 Text("2. 폴더 경로: ZAKAR/\(auth.currentUser?.department ?? "부서")/연도/\(auth.currentUser?.department ?? "부서")_날짜_이벤트명/")
                 Text("3. 파일명: 원본명.확장자")
             }
-            .font(.system(size: 12))
-            .foregroundColor(.white.opacity(0.5))
+            .font(AppTheme.Typography.caption)
+            .foregroundStyle(AppTheme.textSecondary)
         }
         .padding(14)
-        .background(GlassCard())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
     
     // MARK: - 앨범 목록
@@ -108,22 +109,22 @@ struct AlbumPickerView: View {
                 // 앨범 정보
                 VStack(alignment: .leading, spacing: 4) {
                     Text(album.title)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.body.weight(.semibold))
+                        .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(1)
                     
                     HStack(spacing: 4) {
                         Image(systemName: "photo.on.rectangle")
                             .font(.system(size: 10))
                         Text("\(album.assetCount)장")
-                            .font(.system(size: 12))
+                            .font(AppTheme.Typography.caption)
                     }
-                    .foregroundColor(.white.opacity(0.5))
+                    .foregroundStyle(AppTheme.textSecondary)
                     
                     if let date = album.endDate {
                         Text(date, style: .date)
-                            .font(.system(size: 11))
-                            .foregroundColor(.white.opacity(0.4))
+                            .font(AppTheme.Typography.badge)
+                            .foregroundStyle(AppTheme.textTertiary)
                     }
                 }
                 
@@ -131,10 +132,10 @@ struct AlbumPickerView: View {
                 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.3))
+                    .foregroundStyle(AppTheme.textTertiary)
             }
             .padding(14)
-            .background(GlassCard())
+            .background(GlassCard(cornerRadius: AppTheme.Radius.card))
         }
     }
     
@@ -146,14 +147,14 @@ struct AlbumPickerView: View {
             if let asset = asset {
                 AsyncImage(asset: asset)
                     .frame(width: 60, height: 60)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous))
             } else {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color.white.opacity(0.1))
+                RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous)
+                    .fill(AppTheme.elevated)
                     .frame(width: 60, height: 60)
                     .overlay(
                         Image(systemName: "photo")
-                            .foregroundColor(.white.opacity(0.3))
+                            .foregroundStyle(AppTheme.textTertiary)
                     )
             }
         }
@@ -164,10 +165,10 @@ struct AlbumPickerView: View {
         VStack(spacing: 12) {
             Image(systemName: "photo.on.rectangle.angled")
                 .font(.system(size: 48))
-                .foregroundColor(.white.opacity(0.3))
+                .foregroundStyle(AppTheme.textTertiary)
             Text("앨범이 없습니다")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundColor(.white.opacity(0.6))
+                .font(AppTheme.Typography.headline)
+                .foregroundStyle(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 60)
@@ -202,8 +203,8 @@ struct AlbumPickerView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("업로드 확인")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
@@ -211,7 +212,7 @@ struct AlbumPickerView: View {
                     } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.7))
+                            .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
             }
@@ -227,15 +228,15 @@ struct AlbumPickerView: View {
             HStack {
                 Image(systemName: "photo.on.rectangle.angled")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.9))
+                    .foregroundStyle(AppTheme.accent)
                 Text("선택된 앨범")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.body.weight(.bold))
+                    .foregroundStyle(AppTheme.textPrimary)
             }
             
             Text(album.title)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundColor(.white.opacity(0.9))
+                .font(AppTheme.Typography.headline)
+                .foregroundStyle(AppTheme.textPrimary)
             
             HStack(spacing: 16) {
                 Label("\(album.assetCount)장", systemImage: "photo.stack")
@@ -243,11 +244,12 @@ struct AlbumPickerView: View {
                     Label(date.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
                 }
             }
-            .font(.system(size: 12))
-            .foregroundColor(.white.opacity(0.5))
+            .font(AppTheme.Typography.caption)
+            .foregroundStyle(AppTheme.textSecondary)
         }
         .padding(16)
-        .background(GlassCard())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
     
     private func eventNameInputCard(album: AlbumInfo) -> some View {
@@ -255,25 +257,27 @@ struct AlbumPickerView: View {
             HStack {
                 Image(systemName: "pencil")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.9))
+                    .foregroundStyle(AppTheme.accent)
                 Text("이벤트명")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.body.weight(.bold))
+                    .foregroundStyle(AppTheme.textPrimary)
             }
             
             TextField("이벤트명 입력", text: $eventName)
-                .font(.system(size: 15))
-                .foregroundColor(.white)
+                .font(AppTheme.Typography.body)
+                .foregroundStyle(AppTheme.textPrimary)
+                .tint(AppTheme.accent)
                 .padding(12)
-                .background(Color.white.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(minHeight: 44)
+                .background(AppTheme.elevated)
+                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(Color.white.opacity(0.15), lineWidth: 0.5)
+                    RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                        .stroke(AppTheme.hairline, lineWidth: 1)
                 )
         }
         .padding(16)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
     
     private func uploadPathPreview(album: AlbumInfo) -> some View {
@@ -287,10 +291,10 @@ struct AlbumPickerView: View {
             HStack {
                 Image(systemName: "folder.badge.gearshape")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.9))
+                    .foregroundStyle(AppTheme.accent)
                 Text("업로드 경로 미리보기")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.body.weight(.bold))
+                    .foregroundStyle(AppTheme.textPrimary)
             }
             
             VStack(alignment: .leading, spacing: 8) {
@@ -299,23 +303,24 @@ struct AlbumPickerView: View {
             }
         }
         .padding(16)
-        .background(GlassCard())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
     
     private func pathRow(label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(.white.opacity(0.4))
+                .font(AppTheme.Typography.badge.weight(.semibold))
+                .foregroundStyle(AppTheme.textTertiary)
             Text(value)
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundColor(.white.opacity(0.7))
+                .font(AppTheme.Typography.caption.monospaced())
+                .foregroundStyle(AppTheme.textSecondary)
                 .lineLimit(2)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.05))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .background(AppTheme.elevated)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous))
     }
     
     private func uploadButton(album: AlbumInfo) -> some View {
@@ -328,19 +333,16 @@ struct AlbumPickerView: View {
                 Image(systemName: "arrow.up.to.line")
                     .font(.system(size: 15, weight: .semibold))
                 Text("\(album.assetCount)장 업로드 시작")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(AppTheme.Typography.headline.weight(.semibold))
             }
-            .foregroundColor(.white)
+            // 비활성일 땐 흐린 골드 대신 떠 있는 면 + 약한 글자
+            .foregroundStyle(eventName.isEmpty ? AppTheme.textTertiary : AppTheme.onAccent)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(AppTheme.gracefulGold)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .shadow(color: AppTheme.gracefulGold.opacity(0.3), radius: 10, y: 4)
+            .frame(height: 52)
+            .background(eventName.isEmpty ? AppTheme.elevated : AppTheme.accent)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
         }
         .disabled(eventName.isEmpty)
-        .opacity(eventName.isEmpty ? 0.5 : 1)
-        .padding(16)
-        .background(GlassCard())
     }
     
     // MARK: - 업로드 진행률 화면
@@ -351,13 +353,13 @@ struct AlbumPickerView: View {
             // 진행률 원형
             ZStack {
                 Circle()
-                    .stroke(Color.white.opacity(0.1), lineWidth: 12)
+                    .stroke(AppTheme.elevated, lineWidth: 12)
                     .frame(width: 140, height: 140)
                 
                 Circle()
                     .trim(from: 0, to: uploadProgress)
                     .stroke(
-                        AppTheme.gracefulGold,
+                        AppTheme.accent,
                         style: StrokeStyle(lineWidth: 12, lineCap: .round)
                     )
                     .frame(width: 140, height: 140)
@@ -366,27 +368,29 @@ struct AlbumPickerView: View {
                 
                 VStack(spacing: 4) {
                     Text("\(Int(uploadProgress * 100))%")
-                        .font(.system(size: 32, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.largeTitle)
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .monospacedDigit()
                     Text("\(currentUploadIndex) / \(totalUploadCount)")
-                        .font(.system(size: 13))
-                        .foregroundColor(.white.opacity(0.5))
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .monospacedDigit()
                 }
             }
             
             VStack(spacing: 8) {
                 Text("업로드 중...")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.headline.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
                 Text("Google Drive에 사진을 업로드하고 있습니다")
-                    .font(.system(size: 14))
-                    .foregroundColor(.white.opacity(0.5))
+                    .font(AppTheme.Typography.body)
+                    .foregroundStyle(AppTheme.textSecondary)
             }
             
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.opacity(0.9))
+        .background(AppTheme.background)
     }
     
     // MARK: - Helper Functions
@@ -451,10 +455,10 @@ struct AsyncImage: View {
                     .aspectRatio(contentMode: .fill)
             } else {
                 Rectangle()
-                    .fill(Color.white.opacity(0.1))
+                    .fill(AppTheme.elevated)
                     .overlay(
                         ProgressView()
-                            .tint(.white.opacity(0.5))
+                            .tint(AppTheme.textSecondary)
                             .scaleEffect(0.7)
                     )
             }

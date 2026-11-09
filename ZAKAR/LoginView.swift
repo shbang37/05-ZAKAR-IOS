@@ -47,11 +47,11 @@ struct LoginView: View {
                     if let error = auth.errorMessage {
                         HStack(spacing: 8) {
                             Image(systemName: "exclamationmark.circle.fill")
-                                .foregroundColor(.red.opacity(0.85))
+                                .foregroundStyle(AppTheme.destructive)
                                 .font(.system(size: 14))
                             Text(error)
-                                .font(.system(size: 13))
-                                .foregroundColor(.red.opacity(0.85))
+                                .font(AppTheme.Typography.caption)
+                                .foregroundStyle(AppTheme.destructive)
                         }
                         .padding(.horizontal, 24)
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -77,7 +77,7 @@ struct LoginView: View {
         .preferredColorScheme(.dark)
         .onAppear {
             print("🔵 ZAKAR Log: LoginView.onAppear - LoginView appeared")
-            withAnimation(.easeOut(duration: 0.6)) { appear = true }
+            withAnimation(AppTheme.Motion.appear) { appear = true }
         }
         .animation(.easeInOut(duration: 0.25), value: mode)
         .animation(.easeInOut(duration: 0.2), value: auth.errorMessage)
@@ -100,6 +100,7 @@ struct LoginView: View {
             .scaleEffect(appear ? 1 : 0.7)
             .opacity(appear ? 1 : 0)
 
+            // 로고·워드마크 — 로고 재디자인 대상이라 그대로 둔다
             Text("ZAKAR")
                 .font(.system(size: 28, weight: .black, design: .rounded))
                 .foregroundColor(.white)
@@ -107,8 +108,8 @@ struct LoginView: View {
                 .opacity(appear ? 1 : 0)
 
             Text("교회 공동체의 소중한 순간을 함께 기록합니다")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundColor(.white.opacity(0.45))
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textSecondary)
                 .multilineTextAlignment(.center)
                 .opacity(appear ? 1 : 0)
         }
@@ -121,21 +122,22 @@ struct LoginView: View {
                 Button {
                     withAnimation { mode = m; auth.errorMessage = nil }
                 } label: {
+                    // 선택된 탭은 떠 있는 면 — 카드 면 위 한 단계 밝게
                     Text(m == .signIn ? "로그인" : "동역자 등록")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(mode == m ? .white : .white.opacity(0.4))
+                        .font(AppTheme.Typography.body.weight(.semibold))
+                        .foregroundStyle(mode == m ? AppTheme.textPrimary : AppTheme.textSecondary)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(mode == m ? Color.white.opacity(0.14) : Color.clear)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .frame(minHeight: 44)
+                        .background(mode == m ? AppTheme.elevated : Color.clear)
+                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                 }
             }
         }
         .padding(4)
-        .background(Color.white.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .stroke(Color.white.opacity(0.1), lineWidth: 0.5))
+        .background(AppTheme.card)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous)
+            .stroke(AppTheme.hairline, lineWidth: 1))
     }
 
     // MARK: - 입력 폼
@@ -199,7 +201,7 @@ struct LoginView: View {
         HStack(spacing: 12) {
             Image(systemName: "building.2.fill")
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.white.opacity(0.4))
+                .foregroundStyle(AppTheme.textTertiary)
                 .frame(width: 20)
 
             if departments.isEmpty {
@@ -207,10 +209,10 @@ struct LoginView: View {
                 HStack {
                     ProgressView()
                         .scaleEffect(0.7)
-                        .tint(.white.opacity(0.5))
+                        .tint(AppTheme.textSecondary)
                     Text("부서 목록 불러오는 중...")
-                        .font(.system(size: 15))
-                        .foregroundColor(.white.opacity(0.35))
+                        .font(AppTheme.Typography.body)
+                        .foregroundStyle(AppTheme.textTertiary)
                     Spacer()
                 }
             } else {
@@ -221,23 +223,23 @@ struct LoginView: View {
                 } label: {
                     HStack {
                         Text(selectedDepartment.isEmpty ? "부서 선택" : selectedDepartment)
-                            .font(.system(size: 15))
-                            .foregroundColor(selectedDepartment.isEmpty ? .white.opacity(0.35) : .white)
+                            .font(AppTheme.Typography.body)
+                            .foregroundStyle(selectedDepartment.isEmpty ? AppTheme.textTertiary : AppTheme.textPrimary)
                         Spacer()
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.4))
+                            .foregroundStyle(AppTheme.textTertiary)
                     }
                 }
             }
         }
         .padding(.vertical, 14)
         .padding(.horizontal, 16)
-        .background(Color.white.opacity(0.07))
-        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .background(AppTheme.card)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .stroke(Color.white.opacity(0.1), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                .stroke(AppTheme.hairline, lineWidth: 1)
         )
     }
 
@@ -252,23 +254,23 @@ struct LoginView: View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.white.opacity(0.4))
+                .foregroundStyle(AppTheme.textTertiary)
                 .frame(width: 20)
 
             if isSecure {
                 SecureField(placeholder, text: text)
                     .focused($focusField, equals: field)
-                    .font(.system(size: 15))
-                    .foregroundColor(.white)
-                    .tint(.white)
+                    .font(AppTheme.Typography.body)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .tint(AppTheme.accent)
                     .submitLabel(field == .confirmPassword || (mode == .signIn && field == .password) ? .done : .next)
                     .onSubmit { advanceFocus(from: field) }
             } else {
                 TextField(placeholder, text: text)
                     .focused($focusField, equals: field)
-                    .font(.system(size: 15))
-                    .foregroundColor(.white)
-                    .tint(.white)
+                    .font(AppTheme.Typography.body)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .tint(AppTheme.accent)
                     .keyboardType(keyboardType)
                     .autocapitalization(.none)
                     .autocorrectionDisabled()
@@ -278,11 +280,12 @@ struct LoginView: View {
         }
         .padding(.vertical, 14)
         .padding(.horizontal, 16)
-        .background(Color.white.opacity(0.07))
-        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .background(AppTheme.card)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .stroke(focusField == field ? Color.white.opacity(0.35) : Color.white.opacity(0.1), lineWidth: 0.8)
+            // 포커스된 칸만 골드 테두리
+            RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                .stroke(focusField == field ? AppTheme.accent.opacity(0.6) : AppTheme.hairline, lineWidth: 1)
         )
     }
 
@@ -303,17 +306,18 @@ struct LoginView: View {
         } label: {
             ZStack {
                 if auth.isLoading {
-                    ProgressView().tint(.black).scaleEffect(0.9)
+                    ProgressView().tint(AppTheme.onAccent).scaleEffect(0.9)
                 } else {
                     Text(mode == .signIn ? "로그인" : "승인 요청하기")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(.black)
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(isFormValid ? AppTheme.onAccent : AppTheme.textTertiary)
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(isFormValid ? Color.white : Color.white.opacity(0.25))
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .frame(height: 52)
+            // 입력이 덜 됐으면 떠 있는 면 + 약한 글자로 비활성 표시
+            .background(isFormValid ? AppTheme.accent : AppTheme.elevated)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
         }
         .disabled(!isFormValid || auth.isLoading)
     }
@@ -323,14 +327,14 @@ struct LoginView: View {
         Group {
             if mode == .signUp {
                 Text("등록 후 관리자 승인이 완료되면\n앱을 사용할 수 있습니다.")
-                    .font(.system(size: 12))
-                    .foregroundColor(.white.opacity(0.35))
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textTertiary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(3)
             } else {
                 Text("ZAKAR는 은혜의 교회 동역자 전용 앱입니다.")
-                    .font(.system(size: 12))
-                    .foregroundColor(.white.opacity(0.3))
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textTertiary)
             }
         }
     }

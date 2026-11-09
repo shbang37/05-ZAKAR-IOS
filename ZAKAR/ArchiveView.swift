@@ -111,8 +111,8 @@ struct ArchiveView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("아카이브")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
             }
         }
@@ -174,7 +174,7 @@ struct ArchiveView: View {
         HStack(spacing: 0) {
             ForEach(ArchiveProvider.allCases, id: \.self) { provider in
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                    withAnimation(AppTheme.Motion.quick) {
                         selectedProvider = provider
                     }
                 } label: {
@@ -182,22 +182,24 @@ struct ArchiveView: View {
                         Image(systemName: provider.icon)
                             .font(.system(size: 13, weight: .medium))
                         Text(provider.rawValue)
-                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .font(AppTheme.Typography.body.weight(.semibold))
                     }
-                    .foregroundColor(selectedProvider == provider ? .white : .white.opacity(0.45))
+                    .foregroundStyle(selectedProvider == provider ? AppTheme.textPrimary : AppTheme.textTertiary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
+                    .frame(minHeight: 44)
                     .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        // 선택된 쪽만 한 단계 밝은 면으로 띄운다
+                        RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
                             .fill(selectedProvider == provider
-                                  ? AppTheme.lightPurple.opacity(0.15)
+                                  ? AppTheme.elevated
                                   : Color.clear)
                     )
+                    .contentShape(Rectangle())
                 }
             }
         }
         .padding(4)
-        .background(GlassCard(cornerRadius: 14))
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
 
     // =========================================================
@@ -230,39 +232,38 @@ struct ArchiveView: View {
             HStack {
                 ZStack {
                     Circle()
-                        .fill(aws.isAuthenticated
-                              ? Color.green.opacity(0.15)
-                              : Color.white.opacity(0.08))
+                        .fill(AppTheme.elevated)
                         .frame(width: 36, height: 36)
                     Image(systemName: "cloud.fill")
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(aws.isAuthenticated ? .green : .white.opacity(0.5))
+                        .foregroundStyle(aws.isAuthenticated ? AppTheme.accent : AppTheme.textSecondary)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text("은혜의 교회 아카이브")
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
                     Text(aws.isAuthenticated
                          ? "연결됨 · AWS S3 (서울)"
                          : (aws.errorMessage != nil ? "연결 실패" : "연결 중..."))
-                        .font(.system(size: 12))
-                        .foregroundColor(aws.isAuthenticated ? .green.opacity(0.9) : .white.opacity(0.4))
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(aws.isAuthenticated
+                                         ? AppTheme.accent
+                                         : (aws.errorMessage != nil ? AppTheme.destructive : AppTheme.textTertiary))
                 }
 
                 Spacer()
 
                 if aws.isAuthenticated {
                     Circle()
-                        .fill(Color.green)
+                        .fill(AppTheme.accent)
                         .frame(width: 9, height: 9)
-                        .shadow(color: .green.opacity(0.6), radius: 4)
                 } else if aws.errorMessage != nil {
                     Circle()
-                        .fill(Color.red)
+                        .fill(AppTheme.destructive)
                         .frame(width: 9, height: 9)
                 } else {
-                    ProgressView().tint(.white.opacity(0.5)).scaleEffect(0.75)
+                    ProgressView().tint(AppTheme.textSecondary).scaleEffect(0.75)
                 }
             }
 
@@ -272,15 +273,15 @@ struct ArchiveView: View {
                     infoChip(
                         icon: "person.2.fill",
                         label: AWSService.displayName(for: creds.department),
-                        color: AppTheme.gracefulGold
+                        color: AppTheme.accent
                     )
                     infoChip(
                         icon: "key.fill",
                         label: creds.role == "admin" ? "관리자" : (creds.role == "leader" ? "리더" : "일반"),
-                        color: AppTheme.lavender
+                        color: AppTheme.textSecondary
                     )
                     if creds.canDownload {
-                        infoChip(icon: "arrow.down.circle.fill", label: "다운로드", color: .green)
+                        infoChip(icon: "arrow.down.circle.fill", label: "다운로드", color: AppTheme.textSecondary)
                     }
                     Spacer()
                 }
@@ -290,55 +291,42 @@ struct ArchiveView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "arrow.triangle.2.circlepath")
                             .font(.system(size: 10))
-                            .foregroundColor(.white.opacity(0.35))
+                            .foregroundStyle(AppTheme.textTertiary)
                         Text("마지막 동기화: \(lastSync, style: .relative) 전")
-                            .font(.system(size: 11))
-                            .foregroundColor(.white.opacity(0.35))
+                            .font(AppTheme.Typography.badge)
+                            .foregroundStyle(AppTheme.textTertiary)
                     }
                 }
             }
 
-            // 새로고침 버튼
+            // 새로고침 버튼 — 보조 버튼 (떠 있는 면 + 기본 글자)
             if aws.isAuthenticated {
                 Button {
                     Task { await aws.fetchFiles(department: userDepartment) }
                 } label: {
                     HStack(spacing: 6) {
                         if aws.isLoadingFiles {
-                            ProgressView().tint(.white).scaleEffect(0.75)
+                            ProgressView().tint(AppTheme.textPrimary).scaleEffect(0.75)
                         } else {
                             Image(systemName: "arrow.clockwise")
                                 .font(.system(size: 13, weight: .semibold))
                         }
                         Text(aws.isLoadingFiles ? "불러오는 중..." : "파일 목록 새로고침")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(AppTheme.Typography.body.weight(.semibold))
                     }
-                    .foregroundColor(.white)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
+                    .frame(minHeight: 44)
                     .background(
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .fill(AppTheme.lightPurple.opacity(0.1))
-                            .background(.ultraThinMaterial,
-                                        in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .stroke(
-                                LinearGradient(
-                                    colors: [AppTheme.gracefulGold.opacity(0.3),
-                                             AppTheme.lightPurple.opacity(0.2)],
-                                    startPoint: .topLeading, endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 1
-                            )
+                        RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                            .fill(AppTheme.elevated)
                     )
                 }
                 .disabled(aws.isLoadingFiles)
             }
         }
         .padding(18)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
 
     // ── 파일 브라우저 카드 ─────────────────────────────────────
@@ -347,21 +335,21 @@ struct ArchiveView: View {
             HStack {
                 Image(systemName: "folder.fill")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(AppTheme.gracefulGold)
+                    .foregroundStyle(AppTheme.accent)
                 Text("\(AWSService.displayName(for: userDeptKey)) 파일")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.headline.weight(.bold))
+                    .foregroundStyle(AppTheme.textPrimary)
                 Spacer()
                 Text("\(aws.files.count)개")
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.45))
+                    .font(AppTheme.Typography.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(AppTheme.textTertiary)
             }
 
             if aws.isLoadingFiles {
                 HStack {
                     Spacer()
                     ProgressView()
-                        .tint(AppTheme.gracefulGold)
+                        .tint(AppTheme.accent)
                         .scaleEffect(0.9)
                     Spacer()
                 }
@@ -371,10 +359,10 @@ struct ArchiveView: View {
                 VStack(spacing: 8) {
                     Image(systemName: "photo.on.rectangle.angled")
                         .font(.system(size: 32))
-                        .foregroundColor(.white.opacity(0.2))
+                        .foregroundStyle(AppTheme.textTertiary)
                     Text("업로드된 파일이 없습니다")
-                        .font(.system(size: 13))
-                        .foregroundColor(.white.opacity(0.4))
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(AppTheme.textTertiary)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 20)
@@ -394,14 +382,14 @@ struct ArchiveView: View {
 
                 if aws.files.count > 10 {
                     Text("외 \(aws.files.count - 10)개 파일...")
-                        .font(.system(size: 12))
-                        .foregroundColor(.white.opacity(0.4))
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(AppTheme.textTertiary)
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
             }
         }
         .padding(16)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
 
     // ── 오류 카드 ──────────────────────────────────────────────
@@ -409,53 +397,53 @@ struct ArchiveView: View {
         VStack(spacing: 12) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 28))
-                .foregroundColor(.red.opacity(0.7))
+                .foregroundStyle(AppTheme.destructive)
             Text("AWS 연결 실패")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundColor(.white)
+                .font(AppTheme.Typography.headline.weight(.bold))
+                .foregroundStyle(AppTheme.textPrimary)
             Text(aws.errorMessage ?? "")
-                .font(.system(size: 12))
-                .foregroundColor(.white.opacity(0.5))
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textSecondary)
                 .multilineTextAlignment(.center)
 
             Button {
                 Task { await authenticateAWS() }
             } label: {
                 Text("재연결")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.body.weight(.semibold))
+                    .foregroundStyle(AppTheme.onAccent)
                     .padding(.horizontal, 24)
-                    .padding(.vertical, 10)
-                    .background(AppTheme.purpleGradient)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frame(minHeight: 44)
+                    .background(AppTheme.accent)
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
             }
         }
         .frame(maxWidth: .infinity)
         .padding(20)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
 
     // ── 로딩 카드 ──────────────────────────────────────────────
     private var awsLoadingCard: some View {
         VStack(spacing: 12) {
             ProgressView()
-                .tint(AppTheme.gracefulGold)
+                .tint(AppTheme.accent)
                 .scaleEffect(1.2)
             Text("AWS 연결 중...")
-                .font(.system(size: 13))
-                .foregroundColor(.white.opacity(0.5))
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(28)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
 
     // ── 업로드 모드 선택 ───────────────────────────────────────
     private var uploadModeSelector: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("업로드 방식 선택")
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundColor(.white.opacity(0.8))
+                .font(AppTheme.Typography.body.weight(.semibold))
+                .foregroundStyle(AppTheme.textSecondary)
                 .padding(.horizontal, 4)
 
             VStack(spacing: 10) {
@@ -470,36 +458,37 @@ struct ArchiveView: View {
             }
         }
         .padding(16)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
 
     private func modeButton(icon: String, title: String, subtitle: String,
                             mode: UploadMode, isSelected: Bool) -> some View {
-        let theme = AppTheme.UploadModeTheme.from(mode)
-        return Button {
-            withAnimation(.easeInOut(duration: 0.2)) { uploadMode = mode }
+        // 모드별 색 구분 대신 선택 여부만 골드로 표시 (카드 안이라 선택 칸만 떠 있는 면)
+        Button {
+            withAnimation(AppTheme.Motion.quick) { uploadMode = mode }
         } label: {
             VStack(spacing: 8) {
                 Image(systemName: icon)
                     .font(.system(size: 22, weight: .medium))
-                    .foregroundColor(isSelected ? theme.gradient : .white.opacity(0.5))
+                    .foregroundStyle(isSelected ? AppTheme.accent : AppTheme.textSecondary)
                 VStack(spacing: 2) {
                     Text(title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(isSelected ? .white : .white.opacity(0.6))
+                        .font(AppTheme.Typography.caption.weight(.semibold))
+                        .foregroundStyle(isSelected ? AppTheme.textPrimary : AppTheme.textSecondary)
                     Text(subtitle)
-                        .font(.system(size: 10))
-                        .foregroundColor(isSelected ? theme.accentColor.opacity(0.8) : .white.opacity(0.4))
+                        .font(AppTheme.Typography.badge)
+                        .foregroundStyle(isSelected ? AppTheme.accent : AppTheme.textTertiary)
                 }
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
-            .background(isSelected ? theme.accentColor.opacity(0.15) : Color.white.opacity(0.05))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(isSelected ? AppTheme.elevated : Color.clear)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(isSelected ? theme.gradient : Color.white.opacity(0.1), lineWidth: 1)
+                RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                    .stroke(isSelected ? AppTheme.accent : AppTheme.hairline, lineWidth: 1)
             )
+            .contentShape(Rectangle())
         }
     }
 
@@ -509,11 +498,10 @@ struct ArchiveView: View {
             awsUploadSection
         }
         .padding(18)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
 
     private var awsUploadSection: some View {
-        let theme = AppTheme.UploadModeTheme.from(uploadMode)
         let (icon, title, btnLabel): (String, String, String) = {
             switch uploadMode {
             case .album:     return ("photo.on.rectangle.angled", "앨범 업로드",        "앨범 선택하기")
@@ -528,10 +516,10 @@ struct ArchiveView: View {
             HStack {
                 Image(systemName: icon)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(theme.gradient)
+                    .foregroundStyle(AppTheme.accent)
                 Text(title)
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.headline.weight(.bold))
+                    .foregroundStyle(AppTheme.textPrimary)
             }
 
             // 경로 안내
@@ -541,13 +529,8 @@ struct ArchiveView: View {
             }
             .padding(10)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(theme.accentColor.opacity(0.06))
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(theme.accentColor.opacity(0.2), lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                    .fill(AppTheme.elevated)
             )
 
             // 선택 버튼
@@ -563,16 +546,15 @@ struct ArchiveView: View {
                     Image(systemName: icon)
                         .font(.system(size: 14, weight: .semibold))
                     Text(btnLabel)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(AppTheme.Typography.headline.weight(.bold))
                 }
-                .foregroundColor(.white)
+                .foregroundStyle(AppTheme.onAccent)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 13)
+                .frame(height: 52)
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(theme.gradient)
+                    RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                        .fill(AppTheme.accent)
                 )
-                .shadow(color: theme.glowColor, radius: 8, x: 0, y: 4)
             }
             .disabled(aws.isUploading)
         }
@@ -621,75 +603,68 @@ struct ArchiveView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(AppTheme.gracefulGold)
+                        .foregroundStyle(AppTheme.accent)
                     Text("업로드 현황")
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
                 Spacer()
                 HStack(spacing: 4) {
                     if aws.isUploading {
-                        ProgressView().tint(AppTheme.gracefulGold).scaleEffect(0.7)
+                        ProgressView().tint(AppTheme.accent).scaleEffect(0.7)
                     }
                     Text("\(doneCount) / \(total)")
-                        .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                        .foregroundColor(aws.isUploading ? AppTheme.gracefulGold : .green.opacity(0.9))
+                        .font(AppTheme.Typography.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(AppTheme.accent)
                 }
             }
 
             // 전체 진행률 바
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.1)).frame(height: 6)
+                    RoundedRectangle(cornerRadius: 4).fill(AppTheme.elevated).frame(height: 6)
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(LinearGradient(
-                            colors: [AppTheme.gracefulGold, AppTheme.goldenRose],
-                            startPoint: .leading, endPoint: .trailing
-                        ))
+                        .fill(AppTheme.accent)
                         .frame(width: geo.size.width * totalProg, height: 6)
                         .animation(.easeInOut(duration: 0.3), value: totalProg)
                 }
             }
             .frame(height: 6)
 
-            Divider().background(Color.white.opacity(0.1))
+            Rectangle().fill(AppTheme.hairline).frame(height: 1)
 
             ForEach(aws.uploadQueue.prefix(5)) { item in
                 AWSUploadRow(item: item)
             }
             if aws.uploadQueue.count > 5 {
                 Text("외 \(aws.uploadQueue.count - 5)개 항목...")
-                    .font(.system(size: 12))
-                    .foregroundColor(.white.opacity(0.4))
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textTertiary)
                     .padding(.leading, 30)
             }
 
             if aws.uploadQueue.contains(where: { $0.status == .done }) {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { aws.clearCompleted() }
+                    withAnimation(AppTheme.Motion.quick) { aws.clearCompleted() }
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "trash")
                             .font(.system(size: 13, weight: .semibold))
                         Text("완료 항목 정리")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(AppTheme.Typography.body.weight(.semibold))
                     }
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.8))
+                    .foregroundStyle(AppTheme.textPrimary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
+                    .frame(minHeight: 44)
                     .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(AppTheme.gracefulGold.opacity(0.1))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(AppTheme.gracefulGold.opacity(0.3), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                            .fill(AppTheme.elevated)
                     )
                 }
             }
         }
         .padding(16)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
 
     // MARK: - 파일 액션 처리
@@ -717,16 +692,18 @@ struct ArchiveView: View {
     private var eventNameSheet: some View {
         NavigationView {
             ZStack {
-                PremiumBackground(style: .warm)
+                // 시트는 떠 있는 면, 입력칸은 한 단계 어두운 카드 면으로 구분
+                AppTheme.elevated.ignoresSafeArea()
                 VStack(spacing: 20) {
                     Text("이벤트명을 입력하세요")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
                     TextField("예: 수련회, 주일예배, 창립기념", text: $eventNameInput)
-                        .font(.system(size: 15))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.body)
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .tint(AppTheme.accent)
                         .padding(14)
-                        .background(GlassCard(cornerRadius: 12))
+                        .background(GlassCard(cornerRadius: AppTheme.Radius.button))
                     Button {
                         showEventNameSheet = false
                         let assets   = pendingAssets
@@ -743,12 +720,12 @@ struct ArchiveView: View {
                         pendingAssets  = []
                     } label: {
                         Text("업로드 시작")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(.white)
+                            .font(AppTheme.Typography.headline.weight(.bold))
+                            .foregroundStyle(AppTheme.onAccent)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 13)
-                            .background(AppTheme.purpleGradient)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .frame(height: 52)
+                            .background(AppTheme.accent)
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                     }
                     Spacer()
                 }
@@ -762,7 +739,7 @@ struct ArchiveView: View {
                         pendingAssets = []
                         eventNameInput = ""
                     }
-                    .foregroundColor(.white)
+                    .foregroundStyle(AppTheme.textPrimary)
                 }
             }
         }
@@ -826,23 +803,22 @@ struct ArchiveView: View {
             HStack {
                 Image(systemName: "g.circle.fill")
                     .font(.system(size: 22, weight: .semibold))
-                    .foregroundColor(googleDrive.isLinked ? .green : .white.opacity(0.55))
+                    .foregroundStyle(googleDrive.isLinked ? AppTheme.accent : AppTheme.textSecondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Google Drive")
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
+                        .font(AppTheme.Typography.headline.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
                     Text(googleDrive.isLinked ? "계정 연결됨" : (googleDrive.isLinking ? "연결 중..." : "연결되지 않음"))
-                        .font(.system(size: 12))
-                        .foregroundColor(googleDrive.isLinked ? .green.opacity(0.9) : .white.opacity(0.4))
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(googleDrive.isLinked ? AppTheme.accent : AppTheme.textTertiary)
                 }
                 Spacer()
                 if googleDrive.isLinking {
-                    ProgressView().tint(.white.opacity(0.6)).scaleEffect(0.75)
+                    ProgressView().tint(AppTheme.textSecondary).scaleEffect(0.75)
                 } else {
                     Circle()
-                        .fill(googleDrive.isLinked ? Color.green : Color.gray.opacity(0.4))
+                        .fill(googleDrive.isLinked ? AppTheme.accent : AppTheme.textTertiary)
                         .frame(width: 9, height: 9)
-                        .shadow(color: googleDrive.isLinked ? .green.opacity(0.6) : .clear, radius: 4)
                 }
             }
 
@@ -850,13 +826,14 @@ struct ArchiveView: View {
                 HStack(spacing: 5) {
                     Image(systemName: "arrow.triangle.2.circlepath")
                         .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.4))
+                        .foregroundStyle(AppTheme.textTertiary)
                     Text("마지막 동기화: \(lastSync, style: .relative) 전")
-                        .font(.system(size: 12))
-                        .foregroundColor(.white.opacity(0.4))
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(AppTheme.textTertiary)
                 }
             }
 
+            // Drive 열기 — 보조 버튼
             if googleDrive.isLinked {
                 Button {
                     if let url = URL(string: "https://drive.google.com/drive/folders/root") {
@@ -867,29 +844,19 @@ struct ArchiveView: View {
                         Image(systemName: "arrow.up.forward.square")
                             .font(.system(size: 14, weight: .semibold))
                         Text("Google Drive 열기")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(AppTheme.Typography.body.weight(.semibold))
                     }
-                    .foregroundColor(.white)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 13)
+                    .frame(minHeight: 44)
                     .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(AppTheme.lightPurple.opacity(0.08))
-                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(
-                                LinearGradient(
-                                    colors: [AppTheme.gracefulGold.opacity(0.3), AppTheme.lightPurple.opacity(0.2)],
-                                    startPoint: .topLeading, endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 1
-                            )
+                        RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                            .fill(AppTheme.elevated)
                     )
                 }
             }
 
+            // 연결 = 주요 버튼(골드), 연결 해제 = 삭제 버튼(빨강)
             Button {
                 Task {
                     if googleDrive.isLinked { googleDrive.unlink() }
@@ -898,29 +865,25 @@ struct ArchiveView: View {
             } label: {
                 HStack(spacing: 6) {
                     if googleDrive.isLinking {
-                        ProgressView().tint(.white).scaleEffect(0.75)
+                        ProgressView().tint(AppTheme.onAccent).scaleEffect(0.75)
                     } else {
                         Image(systemName: googleDrive.isLinked ? "link.badge.minus" : "link")
                             .font(.system(size: 14, weight: .semibold))
                     }
                     Text(googleDrive.isLinking ? "Google 로그인 중..." :
                          (googleDrive.isLinked ? "연결 해제" : "Google 계정 연결"))
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(AppTheme.Typography.headline.weight(.bold))
                 }
-                .foregroundColor(googleDrive.isLinked ? .red.opacity(0.9) : .white)
+                .foregroundStyle(AppTheme.onAccent)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 13)
-                .background(googleDrive.isLinked ? Color.red.opacity(0.15) : Color.blue.opacity(0.2))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(googleDrive.isLinked ? Color.red.opacity(0.3) : Color.blue.opacity(0.4), lineWidth: 0.5)
-                )
+                .frame(height: 52)
+                .background(googleDrive.isLinked ? AppTheme.destructive : AppTheme.accent)
+                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
             }
             .disabled(googleDrive.isLinking)
         }
         .padding(18)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
 
     private var googleDriveUploadActionCard: some View {
@@ -933,49 +896,45 @@ struct ArchiveView: View {
             }
         }
         .padding(18)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
 
     private var albumUploadSection: some View {
-        let theme = AppTheme.UploadModeTheme.album
-        return VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "photo.on.rectangle.angled")
-                    .font(.system(size: 14, weight: .semibold)).foregroundColor(theme.gradient)
+                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(AppTheme.accent)
                 Text("앨범 선택 업로드")
-                    .font(.system(size: 15, weight: .bold, design: .rounded)).foregroundColor(.white)
+                    .font(AppTheme.Typography.headline.weight(.bold)).foregroundStyle(AppTheme.textPrimary)
             }
             Text("사진 앨범을 선택하면 자동으로 폴더명이 생성되고 파일명이 변환됩니다.")
-                .font(.system(size: 13)).foregroundColor(AppTheme.gracefulGold.opacity(0.7)).lineSpacing(3)
+                .font(AppTheme.Typography.caption).foregroundStyle(AppTheme.textSecondary).lineSpacing(3)
             Button { photoManager.fetchAlbums(); gdriveShowAlbumPicker = true } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "photo.on.rectangle.angled").font(.system(size: 14, weight: .semibold))
-                    Text("앨범 선택하기").font(.system(size: 15, weight: .semibold))
+                    Text("앨범 선택하기").font(AppTheme.Typography.headline.weight(.bold))
                 }
-                .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.gradient))
-                .shadow(color: theme.glowColor, radius: 8, x: 0, y: 4)
+                .foregroundStyle(AppTheme.onAccent).frame(maxWidth: .infinity).frame(height: 52)
+                .background(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous).fill(AppTheme.accent))
             }
         }
     }
 
     private var photosUploadSection: some View {
-        let theme = AppTheme.UploadModeTheme.photos
-        return VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Image(systemName: "photo.stack").font(.system(size: 14, weight: .semibold)).foregroundColor(theme.gradient)
-                Text("개별 사진 선택 업로드").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundColor(.white)
+                Image(systemName: "photo.stack").font(.system(size: 14, weight: .semibold)).foregroundStyle(AppTheme.accent)
+                Text("개별 사진 선택 업로드").font(AppTheme.Typography.headline.weight(.bold)).foregroundStyle(AppTheme.textPrimary)
             }
             Text("원하는 사진만 선택하여 업로드합니다.")
-                .font(.system(size: 13)).foregroundColor(AppTheme.gracefulGold.opacity(0.7)).lineSpacing(3)
+                .font(AppTheme.Typography.caption).foregroundStyle(AppTheme.textSecondary).lineSpacing(3)
             Button { gdriveShowPhotoPicker = true } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "photo.stack").font(.system(size: 14, weight: .semibold))
-                    Text("사진 선택하기").font(.system(size: 15, weight: .semibold))
+                    Text("사진 선택하기").font(AppTheme.Typography.headline.weight(.bold))
                 }
-                .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(AppTheme.gracefulGold))
-                .shadow(color: AppTheme.gracefulGold.opacity(0.4), radius: 8, x: 0, y: 4)
+                .foregroundStyle(AppTheme.onAccent).frame(maxWidth: .infinity).frame(height: 52)
+                .background(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous).fill(AppTheme.accent))
             }
         }
     }
@@ -983,19 +942,18 @@ struct ArchiveView: View {
     private var videosUploadSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Image(systemName: "video.fill").font(.system(size: 14, weight: .semibold)).foregroundColor(AppTheme.gracefulGold)
-                Text("영상 선택 업로드").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundColor(.white)
+                Image(systemName: "video.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(AppTheme.accent)
+                Text("영상 선택 업로드").font(AppTheme.Typography.headline.weight(.bold)).foregroundStyle(AppTheme.textPrimary)
             }
             Text("MP4, MOV 등의 영상 파일을 지원합니다.")
-                .font(.system(size: 13)).foregroundColor(AppTheme.gracefulGold.opacity(0.7)).lineSpacing(3)
+                .font(AppTheme.Typography.caption).foregroundStyle(AppTheme.textSecondary).lineSpacing(3)
             Button { gdriveShowVideoPicker = true } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "video.fill").font(.system(size: 14, weight: .semibold))
-                    Text("영상 선택하기").font(.system(size: 15, weight: .semibold))
+                    Text("영상 선택하기").font(AppTheme.Typography.headline.weight(.bold))
                 }
-                .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(AppTheme.gracefulGold))
-                .shadow(color: AppTheme.gracefulGold.opacity(0.4), radius: 8, x: 0, y: 4)
+                .foregroundStyle(AppTheme.onAccent).frame(maxWidth: .infinity).frame(height: 52)
+                .background(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous).fill(AppTheme.accent))
             }
         }
     }
@@ -1003,19 +961,18 @@ struct ArchiveView: View {
     private var documentsUploadSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Image(systemName: "doc.fill").font(.system(size: 14, weight: .semibold)).foregroundColor(AppTheme.gracefulGold)
-                Text("문서 선택 업로드").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundColor(.white)
+                Image(systemName: "doc.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(AppTheme.accent)
+                Text("문서 선택 업로드").font(AppTheme.Typography.headline.weight(.bold)).foregroundStyle(AppTheme.textPrimary)
             }
             Text("PDF, Word, Excel, PowerPoint 등을 지원합니다.")
-                .font(.system(size: 13)).foregroundColor(AppTheme.gracefulGold.opacity(0.7)).lineSpacing(3)
+                .font(AppTheme.Typography.caption).foregroundStyle(AppTheme.textSecondary).lineSpacing(3)
             Button { gdriveShowDocumentPicker = true } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "doc.fill").font(.system(size: 14, weight: .semibold))
-                    Text("문서 선택하기").font(.system(size: 15, weight: .semibold))
+                    Text("문서 선택하기").font(AppTheme.Typography.headline.weight(.bold))
                 }
-                .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(AppTheme.gracefulGold))
-                .shadow(color: AppTheme.gracefulGold.opacity(0.4), radius: 8, x: 0, y: 4)
+                .foregroundStyle(AppTheme.onAccent).frame(maxWidth: .infinity).frame(height: 52)
+                .background(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous).fill(AppTheme.accent))
             }
         }
     }
@@ -1023,7 +980,7 @@ struct ArchiveView: View {
     private var googleDriveGuideCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label("연동 설정 안내", systemImage: "info.circle")
-                .font(.system(size: 13, weight: .semibold)).foregroundColor(.white.opacity(0.7))
+                .font(AppTheme.Typography.caption.weight(.semibold)).foregroundStyle(AppTheme.textSecondary)
             VStack(alignment: .leading, spacing: 6) {
                 guideStep(num: "1", text: "Google Cloud Console → 새 프로젝트 생성")
                 guideStep(num: "2", text: "OAuth 2.0 클라이언트 ID → iOS 앱 선택")
@@ -1032,20 +989,20 @@ struct ArchiveView: View {
             }
         }
         .padding(16)
-        .background(GlassCard(cornerRadius: 16))
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
 
     private func guideStep(num: String, text: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Text(num)
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundColor(.blue.opacity(0.8))
+                .font(AppTheme.Typography.badge.weight(.bold).monospacedDigit())
+                .foregroundStyle(AppTheme.textSecondary)
                 .frame(width: 16, height: 16)
-                .background(Color.blue.opacity(0.15))
+                .background(AppTheme.elevated)
                 .clipShape(Circle())
             Text(text)
-                .font(.system(size: 12))
-                .foregroundColor(.white.opacity(0.6))
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textSecondary)
                 .lineLimit(2)
         }
     }
@@ -1059,82 +1016,83 @@ struct ArchiveView: View {
             HStack {
                 HStack(spacing: 8) {
                     Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 16, weight: .semibold)).foregroundColor(AppTheme.gracefulGold)
+                        .font(.system(size: 16, weight: .semibold)).foregroundStyle(AppTheme.accent)
                     Text("업로드 현황")
-                        .font(.system(size: 15, weight: .bold, design: .rounded)).foregroundColor(.white)
+                        .font(AppTheme.Typography.headline.weight(.bold)).foregroundStyle(AppTheme.textPrimary)
                 }
                 Spacer()
                 HStack(spacing: 4) {
-                    if uploadingCnt > 0 { ProgressView().tint(AppTheme.gracefulGold).scaleEffect(0.7) }
+                    if uploadingCnt > 0 { ProgressView().tint(AppTheme.accent).scaleEffect(0.7) }
                     Text("\(doneCount) / \(googleDrive.uploadQueue.count)")
-                        .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                        .foregroundColor(uploadingCnt > 0 ? AppTheme.gracefulGold : .green.opacity(0.9))
+                        .font(AppTheme.Typography.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(AppTheme.accent)
                 }
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.1)).frame(height: 6)
+                    RoundedRectangle(cornerRadius: 4).fill(AppTheme.elevated).frame(height: 6)
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(LinearGradient(colors: [AppTheme.gracefulGold, AppTheme.goldenRose],
-                                             startPoint: .leading, endPoint: .trailing))
+                        .fill(AppTheme.accent)
                         .frame(width: geo.size.width * totalProg, height: 6)
                         .animation(.easeInOut(duration: 0.3), value: totalProg)
                 }
             }
             .frame(height: 6)
-            Divider().background(Color.white.opacity(0.1))
+            Rectangle().fill(AppTheme.hairline).frame(height: 1)
             ForEach(googleDrive.uploadQueue.prefix(5)) { item in DriveUploadRow(item: item) }
             if googleDrive.uploadQueue.count > 5 {
                 Text("외 \(googleDrive.uploadQueue.count - 5)개 항목...")
-                    .font(.system(size: 12)).foregroundColor(.white.opacity(0.4)).padding(.leading, 30)
+                    .font(AppTheme.Typography.caption).foregroundStyle(AppTheme.textTertiary).padding(.leading, 30)
             }
             if googleDrive.uploadQueue.contains(where: { $0.status == .done }) {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { googleDrive.clearCompletedUploads() }
+                    withAnimation(AppTheme.Motion.quick) { googleDrive.clearCompletedUploads() }
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "trash").font(.system(size: 13, weight: .semibold))
-                        Text("완료 항목 정리").font(.system(size: 14, weight: .semibold))
+                        Text("완료 항목 정리").font(AppTheme.Typography.body.weight(.semibold))
                     }
-                    .foregroundColor(AppTheme.gracefulGold.opacity(0.8))
-                    .frame(maxWidth: .infinity).padding(.vertical, 11)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(AppTheme.gracefulGold.opacity(0.1)))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(AppTheme.gracefulGold.opacity(0.3), lineWidth: 1))
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .frame(maxWidth: .infinity).frame(minHeight: 44)
+                    .background(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                        .fill(AppTheme.elevated))
                 }
             }
         }
         .padding(16)
-        .background(GlassCard())
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
 
     // MARK: - 공통 유틸 뷰
+    /// 카드 안 칩 — 떠 있는 면 + 옅은 테두리, 의미는 글자색(color)으로만 구분
     private func infoChip(icon: String, label: String, color: Color) -> some View {
         HStack(spacing: 4) {
             Image(systemName: icon)
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(color)
+                .foregroundStyle(color)
             Text(label)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(color.opacity(0.9))
+                .font(AppTheme.Typography.badge.weight(.semibold))
+                .foregroundStyle(color)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(color.opacity(0.12))
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(color.opacity(0.3), lineWidth: 0.5))
+        .background(AppTheme.elevated)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                .stroke(AppTheme.hairline, lineWidth: 1)
+        )
     }
 
     private func infoRow(icon: String, text: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.system(size: 10))
-                .foregroundColor(.white.opacity(0.4))
+                .foregroundStyle(AppTheme.textTertiary)
                 .frame(width: 14)
             Text(text)
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundColor(.white.opacity(0.5))
+                .font(AppTheme.Typography.badge.monospaced())
+                .foregroundStyle(AppTheme.textSecondary)
                 .lineLimit(1)
         }
     }
@@ -1151,43 +1109,44 @@ struct AWSFileRow: View {
             // 파일 타입 아이콘
             ZStack {
                 Circle()
-                    .fill(iconColor.opacity(0.15))
+                    .fill(AppTheme.elevated)
                     .frame(width: 34, height: 34)
                 Image(systemName: file.fileIcon)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(iconColor)
+                    .foregroundStyle(iconColor)
             }
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(file.originalName)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(.white.opacity(0.9))
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(1)
                 HStack(spacing: 8) {
                     Text(file.eventName.isEmpty ? "일반" : file.eventName)
-                        .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.4))
+                        .font(AppTheme.Typography.badge)
+                        .foregroundStyle(AppTheme.textTertiary)
                     Text("·")
-                        .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.2))
+                        .font(AppTheme.Typography.badge)
+                        .foregroundStyle(AppTheme.textTertiary)
                     Text(file.uploadedDate)
-                        .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.35))
+                        .font(AppTheme.Typography.badge)
+                        .foregroundStyle(AppTheme.textTertiary)
                 }
             }
 
             Spacer()
 
-            // 버튼
-            HStack(spacing: 6) {
+            // 버튼 — 보이는 원은 32pt, 누르는 영역은 44pt
+            HStack(spacing: 0) {
                 // 보기
                 Button { onAction(.view) } label: {
                     Image(systemName: "eye.fill")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(AppTheme.gracefulGold)
-                        .padding(8)
-                        .background(AppTheme.gracefulGold.opacity(0.1))
-                        .clipShape(Circle())
+                        .foregroundStyle(AppTheme.accent)
+                        .frame(width: 32, height: 32)
+                        .background(Circle().fill(AppTheme.elevated))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
 
                 // 다운로드 (권한 있을 때만)
@@ -1195,28 +1154,25 @@ struct AWSFileRow: View {
                     Button { onAction(.download) } label: {
                         Image(systemName: "arrow.down.circle.fill")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(.green)
-                            .padding(8)
-                            .background(Color.green.opacity(0.1))
-                            .clipShape(Circle())
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .frame(width: 32, height: 32)
+                            .background(Circle().fill(AppTheme.elevated))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                 }
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 2)
         .padding(.horizontal, 4)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(0.02))
-        )
     }
 
     private var iconColor: Color {
         switch file.fileType {
-        case "photo":    return AppTheme.gracefulGold
-        case "video":    return AppTheme.lavender
-        case "document": return .blue.opacity(0.8)
-        default:         return .white.opacity(0.5)
+        case "photo":    return AppTheme.accent
+        case "video":    return AppTheme.textSecondary
+        case "document": return AppTheme.textSecondary
+        default:         return AppTheme.textTertiary
         }
     }
 }
@@ -1227,10 +1183,10 @@ struct AWSUploadRow: View {
 
     var statusColor: Color {
         switch item.status {
-        case .waiting:   return .white.opacity(0.3)
-        case .uploading: return AppTheme.gracefulGold
-        case .done:      return .green
-        case .failed:    return .red
+        case .waiting:   return AppTheme.textTertiary
+        case .uploading: return AppTheme.accent
+        case .done:      return AppTheme.accent
+        case .failed:    return AppTheme.destructive
         }
     }
 
@@ -1247,25 +1203,25 @@ struct AWSUploadRow: View {
         VStack(spacing: 6) {
             HStack(spacing: 10) {
                 ZStack {
-                    Circle().fill(statusColor.opacity(0.15)).frame(width: 32, height: 32)
+                    Circle().fill(AppTheme.elevated).frame(width: 32, height: 32)
                     Image(systemName: statusIcon)
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(statusColor)
+                        .foregroundStyle(statusColor)
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.filename)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.white.opacity(0.9))
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(1)
                     HStack(spacing: 6) {
                         Text(item.size)
-                            .font(.system(size: 11)).foregroundColor(.white.opacity(0.4))
+                            .font(AppTheme.Typography.badge).foregroundStyle(AppTheme.textTertiary)
                         if item.status == .uploading {
-                            Text("•").font(.system(size: 11)).foregroundColor(.white.opacity(0.3))
+                            Text("•").font(AppTheme.Typography.badge).foregroundStyle(AppTheme.textTertiary)
                             Text("\(Int(item.progress * 100))%")
-                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .foregroundColor(AppTheme.gracefulGold.opacity(0.8))
+                                .font(AppTheme.Typography.badge.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(AppTheme.accent)
                         }
                     }
                 }
@@ -1274,20 +1230,16 @@ struct AWSUploadRow: View {
 
                 Image(systemName: statusIcon)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(statusColor)
+                    .foregroundStyle(statusColor)
             }
 
             // 진행률 바
             if item.status == .uploading || item.status == .done {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 2.5).fill(Color.white.opacity(0.08)).frame(height: 4)
+                        RoundedRectangle(cornerRadius: 2.5).fill(AppTheme.elevated).frame(height: 4)
                         RoundedRectangle(cornerRadius: 2.5)
-                            .fill(item.status == .done
-                                  ? LinearGradient(colors: [.green, .green.opacity(0.8)],
-                                                   startPoint: .leading, endPoint: .trailing)
-                                  : LinearGradient(colors: [AppTheme.gracefulGold, AppTheme.goldenRose],
-                                                   startPoint: .leading, endPoint: .trailing))
+                            .fill(AppTheme.accent)
                             .frame(width: geo.size.width * item.progress, height: 4)
                             .animation(.easeInOut(duration: 0.2), value: item.progress)
                     }
@@ -1298,10 +1250,6 @@ struct AWSUploadRow: View {
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 6)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(item.status == .uploading ? 0.03 : 0.01))
-        )
     }
 }
 
@@ -1311,10 +1259,10 @@ struct DriveUploadRow: View {
 
     var statusColor: Color {
         switch item.status {
-        case .waiting:   return .white.opacity(0.4)
-        case .uploading: return AppTheme.gracefulGold
-        case .done:      return .green
-        case .failed:    return .red
+        case .waiting:   return AppTheme.textTertiary
+        case .uploading: return AppTheme.accent
+        case .done:      return AppTheme.accent
+        case .failed:    return AppTheme.destructive
         }
     }
 
@@ -1344,38 +1292,34 @@ struct DriveUploadRow: View {
         VStack(spacing: 6) {
             HStack(spacing: 10) {
                 ZStack {
-                    Circle().fill(statusColor.opacity(0.15)).frame(width: 32, height: 32)
+                    Circle().fill(AppTheme.elevated).frame(width: 32, height: 32)
                     Image(systemName: fileIcon)
-                        .font(.system(size: 13, weight: .semibold)).foregroundColor(statusColor)
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(statusColor)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.filename)
-                        .font(.system(size: 13, weight: .medium)).foregroundColor(.white.opacity(0.9)).lineLimit(1)
+                        .font(AppTheme.Typography.caption).foregroundStyle(AppTheme.textPrimary).lineLimit(1)
                     HStack(spacing: 6) {
-                        Text(item.size).font(.system(size: 11)).foregroundColor(.white.opacity(0.4))
+                        Text(item.size).font(AppTheme.Typography.badge).foregroundStyle(AppTheme.textTertiary)
                         if item.status == .uploading {
-                            Text("•").font(.system(size: 11)).foregroundColor(.white.opacity(0.3))
+                            Text("•").font(AppTheme.Typography.badge).foregroundStyle(AppTheme.textTertiary)
                             Text("\(Int(item.progress * 100))%")
-                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .foregroundColor(AppTheme.gracefulGold.opacity(0.8))
+                                .font(AppTheme.Typography.badge.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(AppTheme.accent)
                         }
                     }
                 }
                 Spacer()
                 Image(systemName: statusIcon)
-                    .font(.system(size: 16, weight: .semibold)).foregroundColor(statusColor)
+                    .font(.system(size: 16, weight: .semibold)).foregroundStyle(statusColor)
                     .symbolEffect(.pulse, options: .repeating, value: item.status == .uploading)
             }
             if item.status == .uploading || item.status == .done {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 2.5).fill(Color.white.opacity(0.08)).frame(height: 4)
+                        RoundedRectangle(cornerRadius: 2.5).fill(AppTheme.elevated).frame(height: 4)
                         RoundedRectangle(cornerRadius: 2.5)
-                            .fill(item.status == .done
-                                  ? LinearGradient(colors: [.green, .green.opacity(0.8)],
-                                                   startPoint: .leading, endPoint: .trailing)
-                                  : LinearGradient(colors: [AppTheme.gracefulGold, AppTheme.goldenRose],
-                                                   startPoint: .leading, endPoint: .trailing))
+                            .fill(AppTheme.accent)
                             .frame(width: geo.size.width * item.progress, height: 4)
                             .animation(.easeInOut(duration: 0.2), value: item.progress)
                     }
@@ -1384,8 +1328,6 @@ struct DriveUploadRow: View {
             }
         }
         .padding(.vertical, 8).padding(.horizontal, 6)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(Color.white.opacity(item.status == .uploading ? 0.03 : 0.01)))
     }
 }
 

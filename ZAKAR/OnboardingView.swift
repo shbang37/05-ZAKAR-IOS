@@ -11,7 +11,7 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            // 배경 (은혜의교회 퍼플)
+            // 배경 (차콜 단색)
             PremiumBackground(style: .warm)
                 .ignoresSafeArea()
 
@@ -28,7 +28,7 @@ struct OnboardingView: View {
                     ).tag(4)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .animation(.easeInOut(duration: 0.35), value: currentPage)
+                .animation(AppTheme.Motion.appear, value: currentPage)
 
                 // 하단 네비게이션
                 bottomBar
@@ -46,35 +46,34 @@ struct OnboardingView: View {
 
     private var bottomBar: some View {
         HStack {
-            // 페이지 인디케이터
+            // 페이지 인디케이터 (현재 페이지만 골드)
             HStack(spacing: 6) {
                 ForEach(0..<totalPages, id: \.self) { i in
                     Capsule()
-                        .fill(i == currentPage ? Color.white : Color.white.opacity(0.25))
+                        .fill(i == currentPage ? AppTheme.accent : AppTheme.textTertiary)
                         .frame(width: i == currentPage ? 20 : 6, height: 6)
-                        .animation(.spring(response: 0.3), value: currentPage)
+                        .animation(AppTheme.Motion.quick, value: currentPage)
                 }
             }
 
             Spacer()
 
-            // 다음/시작 버튼
+            // 다음/시작 버튼 (보조 버튼 — 떠 있는 면)
             if currentPage < totalPages - 1 {
                 Button {
-                    withAnimation { currentPage += 1 }
+                    withAnimation(AppTheme.Motion.appear) { currentPage += 1 }
                 } label: {
                     HStack(spacing: 6) {
                         Text("다음")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(AppTheme.Typography.body.weight(.semibold))
                         Image(systemName: "chevron.right")
                             .font(.system(size: 13, weight: .semibold))
                     }
-                    .foregroundColor(.white)
-                    .padding(.vertical, 11)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .padding(.horizontal, 20)
-                    .background(Color.white.opacity(0.15))
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(Color.white.opacity(0.2), lineWidth: 0.5))
+                    .frame(minHeight: 44)
+                    .background(AppTheme.elevated)
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                 }
             }
             // 마지막 페이지 버튼은 OnboardingPermissionPage 내부에서 처리
@@ -91,7 +90,7 @@ struct OnboardingWelcomePage: View {
         VStack(spacing: 0) {
             Spacer()
 
-            // 로고 애니메이션
+            // 로고 애니메이션 (로고 재디자인 진행 중 — 로고와 주변 장식은 그대로 둔다)
             ZStack {
                 // 외곽 광환
                 ForEach(0..<3, id: \.self) { i in
@@ -122,29 +121,30 @@ struct OnboardingWelcomePage: View {
 
             // 타이틀
             VStack(spacing: 10) {
+                // 워드마크 — 로고 재디자인 대상이라 그대로 둔다
                 Text("ZAKAR")
                     .font(.system(size: 38, weight: .black, design: .rounded))
                     .foregroundColor(.white)
                     .tracking(4)
 
                 Text("자카르")
-                    .font(.system(size: 16, weight: .medium, design: .rounded))
-                    .foregroundColor(.white.opacity(0.4))
+                    .font(AppTheme.Typography.headline)
+                    .foregroundStyle(AppTheme.textTertiary)
                     .tracking(8)
 
                 Rectangle()
-                    .fill(Color.white.opacity(0.15))
+                    .fill(AppTheme.hairline)
                     .frame(width: 40, height: 1)
                     .padding(.vertical, 4)
 
                 Text("모든 은혜를 기억합니다")
-                    .font(.system(size: 18, weight: .semibold, design: .rounded))
-                    .foregroundColor(.white.opacity(0.9))
+                    .font(AppTheme.Typography.headline.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
                     .multilineTextAlignment(.center)
             }
             .offset(y: appear ? 0 : 20)
             .opacity(appear ? 1 : 0)
-            .animation(.easeOut(duration: 0.6).delay(0.3), value: appear)
+            .animation(AppTheme.Motion.appear.delay(0.3), value: appear)
 
             Spacer().frame(height: 48)
 
@@ -156,7 +156,7 @@ struct OnboardingWelcomePage: View {
             }
             .offset(y: appear ? 0 : 30)
             .opacity(appear ? 1 : 0)
-            .animation(.easeOut(duration: 0.6).delay(0.5), value: appear)
+            .animation(AppTheme.Motion.appear.delay(0.5), value: appear)
 
             Spacer()
         }
@@ -168,11 +168,11 @@ struct OnboardingWelcomePage: View {
         HStack(spacing: 14) {
             Image(systemName: icon)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(.white.opacity(0.7))
+                .foregroundStyle(AppTheme.accent)
                 .frame(width: 32)
             Text(text)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundColor(.white.opacity(0.65))
+                .font(AppTheme.Typography.body.weight(.medium))
+                .foregroundStyle(AppTheme.textSecondary)
             Spacer()
         }
     }
@@ -184,13 +184,13 @@ struct OnboardingAnalysisPage: View {
     @State private var scanProgress: CGFloat = 0
     @State private var appear = false
 
-    // 더미 사진 타일 데이터
+    // 더미 사진 타일 데이터 — 색 대신 회색 밝기 차이로 그룹을 구분한다
     private let photos: [(color: Color, group: Int)] = [
-        (.blue.opacity(0.7), 0), (.blue.opacity(0.55), 0), (.blue.opacity(0.8), 0),
-        (.green.opacity(0.7), 1), (.green.opacity(0.55), 1),
-        (.orange.opacity(0.7), 2), (.orange.opacity(0.6), 2), (.orange.opacity(0.8), 2),
-        (.purple.opacity(0.6), 3), (.purple.opacity(0.75), 3),
-        (.red.opacity(0.5), 4), (.teal.opacity(0.6), 5),
+        (AppTheme.textSecondary.opacity(0.42), 0), (AppTheme.textSecondary.opacity(0.36), 0), (AppTheme.textSecondary.opacity(0.48), 0),
+        (AppTheme.textTertiary.opacity(0.55), 1), (AppTheme.textTertiary.opacity(0.45), 1),
+        (AppTheme.textSecondary.opacity(0.22), 2), (AppTheme.textSecondary.opacity(0.18), 2), (AppTheme.textSecondary.opacity(0.26), 2),
+        (AppTheme.textTertiary.opacity(0.30), 3), (AppTheme.textTertiary.opacity(0.36), 3),
+        (AppTheme.elevated, 4), (AppTheme.textSecondary.opacity(0.30), 5),
     ]
 
     var body: some View {
@@ -201,30 +201,27 @@ struct OnboardingAnalysisPage: View {
             VStack(spacing: 8) {
                 Image(systemName: "wand.and.sparkles")
                     .font(.system(size: 32, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundStyle(AppTheme.accent)
                     .opacity(appear ? 1 : 0)
-                    .animation(.easeOut(duration: 0.5), value: appear)
+                    .animation(AppTheme.Motion.appear, value: appear)
 
                 Text("유사 사진 자동 분석")
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.title)
+                    .foregroundStyle(AppTheme.textPrimary)
                 Text("같은 순간에 찍은 사진들을 AI가\n자동으로 묶어서 보여줍니다")
-                    .font(.system(size: 14))
-                    .foregroundColor(.white.opacity(0.6))
+                    .font(AppTheme.Typography.body)
+                    .foregroundStyle(AppTheme.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(3)
             }
             .opacity(appear ? 1 : 0)
-            .animation(.easeOut(duration: 0.5), value: appear)
+            .animation(AppTheme.Motion.appear, value: appear)
 
             Spacer().frame(height: 32)
 
             // 시뮬레이션 영역
             ZStack {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color.white.opacity(0.04))
-                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .stroke(Color.white.opacity(0.1), lineWidth: 0.8))
+                GlassCard(cornerRadius: AppTheme.Radius.card)
 
                 if phase < 2 {
                     // 사진 그리드 (스캔 전/중)
@@ -234,22 +231,23 @@ struct OnboardingAnalysisPage: View {
                             HStack(spacing: 6) {
                                 Image(systemName: "sparkle.magnifyingglass")
                                     .font(.system(size: 12))
-                                    .foregroundColor(.blue)
+                                    .foregroundStyle(AppTheme.accent)
                                 Text("유사도 분석 중...")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundColor(.blue)
+                                    .font(AppTheme.Typography.caption.weight(.semibold))
+                                    .foregroundStyle(AppTheme.accent)
                                 Spacer()
                                 Text("\(Int(scanProgress * 100))%")
-                                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                    .foregroundColor(.blue)
+                                    .font(AppTheme.Typography.caption.weight(.bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(AppTheme.accent)
                             }
                             .padding(.horizontal, 12)
                             .padding(.top, 12)
 
                             GeometryReader { geo in
                                 ZStack(alignment: .leading) {
-                                    Capsule().fill(Color.white.opacity(0.08)).frame(height: 3)
-                                    Capsule().fill(Color.blue)
+                                    Capsule().fill(AppTheme.elevated).frame(height: 3)
+                                    Capsule().fill(AppTheme.accent)
                                         .frame(width: geo.size.width * scanProgress, height: 3)
                                 }
                             }
@@ -259,13 +257,13 @@ struct OnboardingAnalysisPage: View {
 
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 4) {
                             ForEach(photos.indices, id: \.self) { i in
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous)
                                     .fill(photos[i].color)
                                     .frame(height: 52)
                                     .overlay(
                                         phase == 1
-                                        ? RoundedRectangle(cornerRadius: 6)
-                                            .stroke(Color.white.opacity(0.6), lineWidth: 1.5)
+                                        ? RoundedRectangle(cornerRadius: AppTheme.Radius.photo)
+                                            .stroke(AppTheme.accent.opacity(0.8), lineWidth: 1.5)
                                             .opacity(Double.random(in: 0.3...1.0))
                                         : nil
                                     )
@@ -282,18 +280,18 @@ struct OnboardingAnalysisPage: View {
                             ForEach(groupedData, id: \.0) { groupID, groupPhotos in
                                 HStack(spacing: 6) {
                                     Text("\(groupPhotos.count)장 유사")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundColor(.white.opacity(0.7))
+                                        .font(AppTheme.Typography.badge.weight(.bold))
+                                        .foregroundStyle(AppTheme.textSecondary)
                                         .frame(width: 58, alignment: .leading)
 
                                     HStack(spacing: 4) {
                                         ForEach(groupPhotos.indices, id: \.self) { i in
-                                            RoundedRectangle(cornerRadius: 6)
+                                            RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous)
                                                 .fill(groupPhotos[i])
                                                 .frame(width: 44, height: 44)
                                                 .overlay(
-                                                    RoundedRectangle(cornerRadius: 6)
-                                                        .stroke(Color.white.opacity(0.2), lineWidth: 0.5)
+                                                    RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous)
+                                                        .stroke(AppTheme.hairline, lineWidth: 1)
                                                 )
                                                 .scaleEffect(phase == 3 ? 1 : 0.5)
                                                 .opacity(phase == 3 ? 1 : 0)
@@ -305,14 +303,14 @@ struct OnboardingAnalysisPage: View {
                                         if phase == 3 {
                                             Image(systemName: "chevron.right")
                                                 .font(.system(size: 11))
-                                                .foregroundColor(.white.opacity(0.3))
+                                                .foregroundStyle(AppTheme.textTertiary)
                                         }
                                     }
                                 }
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 6)
-                                .background(Color.white.opacity(0.05))
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .background(AppTheme.elevated)
+                                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                                 .padding(.horizontal, 10)
                             }
                         }
@@ -329,13 +327,7 @@ struct OnboardingAnalysisPage: View {
             Button {
                 restartAnimation()
             } label: {
-                Label("다시 보기", systemImage: "arrow.counterclockwise")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.6))
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 16)
-                    .background(Color.white.opacity(0.07))
-                    .clipShape(Capsule())
+                OnboardingReplayLabel()
             }
 
             Spacer()
@@ -387,19 +379,19 @@ struct OnboardingGesturePage: View {
     @State private var currentAction: GestureAction = .idle
     @State private var cardScale: CGFloat = 1.0
     @State private var feedbackText = "사진을 직접 스와이프해보세요"
-    @State private var feedbackColor = Color.white.opacity(0.5)
+    @State private var feedbackColor = AppTheme.textSecondary
     @State private var demoPhotoIndex = 0
     @State private var showSuccess = false
     @State private var appear = false
 
     enum GestureAction { case idle, trashing, favoriting, nextPhoto, prevPhoto }
 
-    // 데모용 그라디언트 카드 색상
-    private let demoColors: [LinearGradient] = [
-        LinearGradient(colors: [.blue.opacity(0.6), .purple.opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing),
-        LinearGradient(colors: [.green.opacity(0.5), .teal.opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing),
-        LinearGradient(colors: [.orange.opacity(0.6), .red.opacity(0.4)], startPoint: .topLeading, endPoint: .bottomTrailing),
-        LinearGradient(colors: [.pink.opacity(0.5), .purple.opacity(0.5)], startPoint: .topLeading, endPoint: .bottomTrailing),
+    // 데모용 카드 면 — 그라디언트 대신 단색 밝기 단계
+    private let demoColors: [Color] = [
+        AppTheme.elevated,
+        AppTheme.textTertiary.opacity(0.40),
+        AppTheme.textSecondary.opacity(0.25),
+        AppTheme.textTertiary.opacity(0.25),
     ]
 
     var body: some View {
@@ -410,25 +402,25 @@ struct OnboardingGesturePage: View {
             VStack(spacing: 8) {
                 Image(systemName: "hand.draw.fill")
                     .font(.system(size: 32, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundStyle(AppTheme.accent)
                 Text("스와이프로 빠르게 정리")
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.title)
+                    .foregroundStyle(AppTheme.textPrimary)
                 Text("직접 스와이프해보세요")
-                    .font(.system(size: 14))
-                    .foregroundColor(.white.opacity(0.5))
+                    .font(AppTheme.Typography.body)
+                    .foregroundStyle(AppTheme.textSecondary)
             }
             .opacity(appear ? 1 : 0)
-            .animation(.easeOut(duration: 0.5), value: appear)
+            .animation(AppTheme.Motion.appear, value: appear)
 
             Spacer().frame(height: 24)
 
-            // 제스처 가이드 4개
+            // 제스처 가이드 4개 — 정리 화면과 같은 의미 색 (위=삭제, 아래=즐겨찾기 골드, 좌우=이동)
             HStack(spacing: 0) {
-                gestureGuide(icon: "arrow.up", label: "삭제", color: .red)
-                gestureGuide(icon: "arrow.down", label: "즐겨찾기", color: .yellow)
-                gestureGuide(icon: "arrow.left", label: "다음", color: .blue)
-                gestureGuide(icon: "arrow.right", label: "이전", color: .green)
+                gestureGuide(icon: "arrow.up", label: "삭제", color: AppTheme.destructive)
+                gestureGuide(icon: "arrow.down", label: "즐겨찾기", color: AppTheme.accent)
+                gestureGuide(icon: "arrow.left", label: "다음", color: AppTheme.textSecondary)
+                gestureGuide(icon: "arrow.right", label: "이전", color: AppTheme.textSecondary)
             }
             .padding(.horizontal, 24)
 
@@ -437,7 +429,7 @@ struct OnboardingGesturePage: View {
             // 인터랙티브 카드
             ZStack {
                 // 배경 카드 (다음 사진 암시)
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: AppTheme.Radius.cleanCard, style: .continuous)
                     .fill(demoColors[(demoPhotoIndex + 1) % demoColors.count])
                     .frame(width: 240, height: 300)
                     .scaleEffect(0.95)
@@ -445,31 +437,38 @@ struct OnboardingGesturePage: View {
 
                 // 메인 카드
                 ZStack {
+                    // 반투명 면 아래에 카드 면을 깔아 뒤 카드가 비치지 않게
+                    AppTheme.card
                     demoColors[demoPhotoIndex % demoColors.count]
-                    
+
                     // 사진 번호
                     VStack {
                         Spacer()
                         Text("사진 \(demoPhotoIndex + 1)")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.6))
+                            .font(AppTheme.Typography.caption.weight(.semibold))
+                            .foregroundStyle(AppTheme.textSecondary)
                             .padding(.bottom, 16)
                     }
 
                     // 액션 오버레이 아이콘
                     if currentAction == .trashing {
-                        actionOverlay(icon: "trash.fill", color: .red)
+                        actionOverlay(icon: "trash.fill", color: AppTheme.destructive)
                     } else if currentAction == .favoriting {
-                        actionOverlay(icon: "star.fill", color: .yellow)
+                        actionOverlay(icon: "heart.fill", color: AppTheme.accent)
                     } else if currentAction == .nextPhoto {
-                        actionOverlay(icon: "arrow.right.circle.fill", color: .blue)
+                        actionOverlay(icon: "arrow.right.circle.fill", color: AppTheme.textSecondary)
                     } else if currentAction == .prevPhoto {
-                        actionOverlay(icon: "arrow.left.circle.fill", color: .green)
+                        actionOverlay(icon: "arrow.left.circle.fill", color: AppTheme.textSecondary)
                     }
                 }
                 .frame(width: 240, height: 300)
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .shadow(color: .black.opacity(0.4), radius: 20, y: 10)
+                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.cleanCard, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: AppTheme.Radius.cleanCard, style: .continuous)
+                        .stroke(AppTheme.hairline, lineWidth: 1)
+                )
+                // 글로우 대신 아래로 떨어지는 옅은 그림자 하나 (정리 화면과 동일)
+                .shadow(color: .black.opacity(0.3), radius: 8, y: 8)
                 .scaleEffect(cardScale)
                 .offset(offset)
                 .rotationEffect(.degrees(Double(offset.width) / 20))
@@ -490,8 +489,8 @@ struct OnboardingGesturePage: View {
 
             // 피드백 텍스트
             Text(feedbackText)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(feedbackColor)
+                .font(AppTheme.Typography.body.weight(.semibold))
+                .foregroundStyle(feedbackColor)
                 .animation(.easeInOut(duration: 0.2), value: feedbackText)
                 .multilineTextAlignment(.center)
                 .frame(height: 20)
@@ -505,13 +504,13 @@ struct OnboardingGesturePage: View {
         VStack(spacing: 4) {
             Image(systemName: icon)
                 .font(.system(size: 14, weight: .bold))
-                .foregroundColor(color)
+                .foregroundStyle(color)
                 .frame(width: 32, height: 32)
                 .background(color.opacity(0.15))
                 .clipShape(Circle())
             Text(label)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundColor(.white.opacity(0.6))
+                .font(AppTheme.Typography.badge)
+                .foregroundStyle(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity)
     }
@@ -519,8 +518,7 @@ struct OnboardingGesturePage: View {
     private func actionOverlay(icon: String, color: Color) -> some View {
         Image(systemName: icon)
             .font(.system(size: 52, weight: .semibold))
-            .foregroundColor(color)
-            .shadow(color: color.opacity(0.5), radius: 12)
+            .foregroundStyle(color)
             .transition(.scale.combined(with: .opacity))
     }
 
@@ -532,7 +530,7 @@ struct OnboardingGesturePage: View {
         } else {
             currentAction = h < -40 ? .nextPhoto : (h > 40 ? .prevPhoto : .idle)
         }
-        withAnimation(.spring(response: 0.3)) {
+        withAnimation(AppTheme.Motion.quick) {
             cardScale = 0.97
         }
     }
@@ -543,24 +541,24 @@ struct OnboardingGesturePage: View {
 
         if v < -100 {
             // 삭제
-            triggerFeedback("휴지통에 임시 보관됩니다", color: .red)
+            triggerFeedback("휴지통에 임시 보관됩니다", color: AppTheme.destructive)
             flyOut(direction: CGSize(width: 0, height: -600))
         } else if v > 80 {
             // 즐겨찾기
-            triggerFeedback("⭐ 즐겨찾기에 추가됩니다", color: .yellow)
+            triggerFeedback("즐겨찾기에 추가됩니다", color: AppTheme.accent)
             resetCard()
         } else if h < -60 {
             // 다음
-            triggerFeedback("다음 사진", color: .blue)
+            triggerFeedback("다음 사진", color: AppTheme.textPrimary)
             flyOut(direction: CGSize(width: -500, height: 0))
         } else if h > 60 {
             // 이전
-            triggerFeedback("이전 사진", color: .green)
+            triggerFeedback("이전 사진", color: AppTheme.textPrimary)
             flyOut(direction: CGSize(width: 500, height: 0))
         } else {
             resetCard()
             feedbackText = "사진을 직접 스와이프해보세요"
-            feedbackColor = .white.opacity(0.5)
+            feedbackColor = AppTheme.textSecondary
         }
     }
 
@@ -574,14 +572,14 @@ struct OnboardingGesturePage: View {
             offset = .zero
             cardScale = 0.85
             currentAction = .idle
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+            withAnimation(AppTheme.Motion.cardMove) {
                 cardScale = 1.0
             }
         }
     }
 
     private func resetCard() {
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) {
+        withAnimation(AppTheme.Motion.cardMove) {
             offset = .zero
             cardScale = 1.0
             currentAction = .idle
@@ -614,44 +612,45 @@ struct OnboardingArchivePage: View {
             VStack(spacing: 8) {
                 Image(systemName: "externaldrive.connected.to.line.below")
                     .font(.system(size: 32, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundStyle(AppTheme.accent)
                 Text("안전한 아카이브")
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.title)
+                    .foregroundStyle(AppTheme.textPrimary)
                 Text("Synology NAS 또는 Google Drive에\n자동으로 백업·보관합니다")
-                    .font(.system(size: 14))
-                    .foregroundColor(.white.opacity(0.6))
+                    .font(AppTheme.Typography.body)
+                    .foregroundStyle(AppTheme.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(3)
             }
             .opacity(appear ? 1 : 0)
-            .animation(.easeOut(duration: 0.5), value: appear)
+            .animation(AppTheme.Motion.appear, value: appear)
 
             Spacer().frame(height: 28)
 
             // 업로드 시뮬레이션 카드
             VStack(alignment: .leading, spacing: 14) {
-                // 연결 상태
+                // 연결 상태 (연결됨 = 골드)
                 HStack(spacing: 10) {
                     Image(systemName: "externaldrive.connected.to.line.below")
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(uploadPhase > 0 ? .green : .white.opacity(0.5))
+                        .foregroundStyle(uploadPhase > 0 ? AppTheme.accent : AppTheme.textSecondary)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Synology NAS")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundColor(.white)
+                            .font(AppTheme.Typography.body.weight(.bold))
+                            .foregroundStyle(AppTheme.textPrimary)
                         Text(uploadPhase == 0 ? "연결 대기 중..." : "192.168.1.100 · 연결됨")
-                            .font(.system(size: 11))
-                            .foregroundColor(uploadPhase > 0 ? .green.opacity(0.9) : .white.opacity(0.4))
+                            .font(AppTheme.Typography.badge)
+                            .foregroundStyle(uploadPhase > 0 ? AppTheme.accent : AppTheme.textTertiary)
                     }
                     Spacer()
                     Circle()
-                        .fill(uploadPhase > 0 ? Color.green : Color.gray.opacity(0.4))
+                        .fill(uploadPhase > 0 ? AppTheme.accent : AppTheme.textTertiary)
                         .frame(width: 8, height: 8)
-                        .shadow(color: uploadPhase > 0 ? .green.opacity(0.6) : .clear, radius: 4)
                 }
 
-                Divider().background(Color.white.opacity(0.1))
+                Rectangle()
+                    .fill(AppTheme.hairline)
+                    .frame(height: 1)
 
                 // 파일 목록
                 VStack(spacing: 8) {
@@ -659,28 +658,29 @@ struct OnboardingArchivePage: View {
                         HStack(spacing: 10) {
                             Image(systemName: uploadIcon(for: i))
                                 .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(uploadColor(for: i))
+                                .foregroundStyle(uploadColor(for: i))
                                 .frame(width: 18)
 
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(fileList[i].0)
-                                    .font(.system(size: 11, design: .monospaced))
-                                    .foregroundColor(.white.opacity(0.8))
+                                    .font(AppTheme.Typography.badge.monospaced())
+                                    .foregroundStyle(AppTheme.textSecondary)
                                     .lineLimit(1)
                                 Text(fileList[i].1)
-                                    .font(.system(size: 10))
-                                    .foregroundColor(.white.opacity(0.35))
+                                    .font(AppTheme.Typography.badge)
+                                    .foregroundStyle(AppTheme.textTertiary)
                             }
                             Spacer()
 
                             if uploadPhase == 1 && i == currentUploadIndex {
                                 Text("\(Int(progress * 100))%")
-                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                    .foregroundColor(.blue.opacity(0.8))
+                                    .font(AppTheme.Typography.badge.weight(.bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(AppTheme.accent)
                             } else if uploadPhase == 2 || (uploadPhase == 1 && i < currentUploadIndex) {
                                 Text("완료")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(.green.opacity(0.8))
+                                    .font(AppTheme.Typography.badge.weight(.semibold))
+                                    .foregroundStyle(AppTheme.accent)
                             }
                         }
 
@@ -688,9 +688,9 @@ struct OnboardingArchivePage: View {
                         if uploadPhase >= 1 && i <= currentUploadIndex {
                             GeometryReader { geo in
                                 ZStack(alignment: .leading) {
-                                    Capsule().fill(Color.white.opacity(0.07)).frame(height: 2)
+                                    Capsule().fill(AppTheme.elevated).frame(height: 2)
                                     Capsule()
-                                        .fill(i < currentUploadIndex || uploadPhase == 2 ? Color.green : Color.blue)
+                                        .fill(AppTheme.accent)
                                         .frame(width: geo.size.width * (i < currentUploadIndex || uploadPhase == 2 ? 1.0 : progress), height: 2)
                                         .animation(.easeInOut(duration: 0.1), value: progress)
                                 }
@@ -705,35 +705,23 @@ struct OnboardingArchivePage: View {
                 if uploadPhase == 2 {
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark.shield.fill")
-                            .foregroundColor(.green)
+                            .foregroundStyle(AppTheme.accent)
                         Text("4장이 NAS에 안전하게 보관되었습니다")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.green.opacity(0.9))
+                            .font(AppTheme.Typography.caption.weight(.semibold))
+                            .foregroundStyle(AppTheme.accent)
                     }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .padding(16)
-            .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Color.white.opacity(0.05))
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .stroke(Color.white.opacity(0.1), lineWidth: 0.8))
-            )
+            .background(GlassCard(cornerRadius: AppTheme.Radius.card))
             .padding(.horizontal, 24)
 
             Spacer().frame(height: 16)
 
             // 재시작 버튼
             Button { restartUpload() } label: {
-                Label("다시 보기", systemImage: "arrow.counterclockwise")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.6))
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 16)
-                    .background(Color.white.opacity(0.07))
-                    .clipShape(Capsule())
+                OnboardingReplayLabel()
             }
 
             Spacer()
@@ -758,10 +746,10 @@ struct OnboardingArchivePage: View {
     }
 
     private func uploadColor(for index: Int) -> Color {
-        if uploadPhase == 0 { return .white.opacity(0.3) }
-        if uploadPhase == 2 || index < currentUploadIndex { return .green }
-        if index == currentUploadIndex { return .blue }
-        return .white.opacity(0.3)
+        if uploadPhase == 0 { return AppTheme.textTertiary }
+        if uploadPhase == 2 || index < currentUploadIndex { return AppTheme.accent }
+        if index == currentUploadIndex { return AppTheme.textPrimary }
+        return AppTheme.textTertiary
     }
 
     private func startUpload() {
@@ -793,47 +781,47 @@ struct OnboardingPermissionPage: View {
             // 아이콘
             ZStack {
                 Circle()
-                    .fill(.ultraThinMaterial)
+                    .fill(AppTheme.card)
                     .frame(width: 100, height: 100)
-                    .overlay(Circle().stroke(Color.white.opacity(0.15), lineWidth: 1))
+                    .overlay(Circle().stroke(AppTheme.hairline, lineWidth: 1))
                 Image(systemName: permissionGranted ? "checkmark.shield.fill" : "photo.on.rectangle.angled")
                     .font(.system(size: 40, weight: .semibold))
-                    .foregroundColor(permissionGranted ? .green : .white)
+                    .foregroundStyle(permissionGranted ? AppTheme.accent : AppTheme.textPrimary)
             }
             .scaleEffect(appear ? 1 : 0.7)
             .opacity(appear ? 1 : 0)
-            .animation(.spring(response: 0.6, dampingFraction: 0.7), value: appear)
+            .animation(AppTheme.Motion.appear, value: appear)
 
             Spacer().frame(height: 28)
 
             VStack(spacing: 10) {
                 Text(permissionGranted ? "준비 완료!" : "사진 접근 권한")
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .font(AppTheme.Typography.title)
+                    .foregroundStyle(AppTheme.textPrimary)
                 Text(permissionMessage)
-                    .font(.system(size: 14))
-                    .foregroundColor(.white.opacity(0.6))
+                    .font(AppTheme.Typography.body)
+                    .foregroundStyle(AppTheme.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(4)
                     .padding(.horizontal, 24)
             }
             .opacity(appear ? 1 : 0)
-            .animation(.easeOut(duration: 0.5).delay(0.2), value: appear)
+            .animation(AppTheme.Motion.appear.delay(0.2), value: appear)
 
             Spacer().frame(height: 36)
 
-            // 권한 요청 / 시작 버튼
+            // 권한 요청 / 시작 버튼 (모두 주 버튼 — 골드 면)
             VStack(spacing: 12) {
                 if permissionGranted {
                     // 권한 허용됨 → 시작 버튼
                     Button(action: onFinish) {
                         Text("ZAKAR 시작하기")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(.black)
+                            .font(AppTheme.Typography.headline.weight(.bold))
+                            .foregroundStyle(AppTheme.onAccent)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
-                            .background(Color.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .frame(height: 52)
+                            .background(AppTheme.accent)
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                     }
                     .padding(.horizontal, 24)
                 } else if permissionStatus == .denied || permissionStatus == .restricted {
@@ -843,13 +831,13 @@ struct OnboardingPermissionPage: View {
                             Image(systemName: "gear")
                                 .font(.system(size: 16, weight: .semibold))
                             Text("설정에서 권한 허용하기")
-                                .font(.system(size: 16, weight: .bold))
+                                .font(AppTheme.Typography.headline.weight(.bold))
                         }
-                        .foregroundColor(.white)
+                        .foregroundStyle(AppTheme.onAccent)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .background(Color.orange)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .frame(height: 52)
+                        .background(AppTheme.accent)
+                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                     }
                     .padding(.horizontal, 24)
                 } else {
@@ -857,38 +845,38 @@ struct OnboardingPermissionPage: View {
                     Button(action: requestPermission) {
                         HStack(spacing: 8) {
                             if isRequesting {
-                                ProgressView().tint(.white).scaleEffect(0.85)
+                                ProgressView().tint(AppTheme.onAccent).scaleEffect(0.85)
                             } else {
                                 Image(systemName: "photo")
                                     .font(.system(size: 16, weight: .semibold))
                             }
                             Text(isRequesting ? "요청 중..." : "계속")
-                                .font(.system(size: 16, weight: .bold))
+                                .font(AppTheme.Typography.headline.weight(.bold))
                         }
-                        .foregroundColor(.white)
+                        .foregroundStyle(AppTheme.onAccent)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .background(Color.blue)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .frame(height: 52)
+                        .background(AppTheme.accent)
+                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                     }
                     .disabled(isRequesting)
                     .padding(.horizontal, 24)
                 }
             }
             .opacity(appear ? 1 : 0)
-            .animation(.easeOut(duration: 0.5).delay(0.35), value: appear)
+            .animation(AppTheme.Motion.appear.delay(0.35), value: appear)
 
             Spacer()
 
             // 하단 안내
             Text("사진 권한은 유사 사진 분석과 정리에만 사용됩니다.\n언제든 설정에서 변경할 수 있습니다.")
-                .font(.system(size: 11))
-                .foregroundColor(.white.opacity(0.3))
+                .font(AppTheme.Typography.badge)
+                .foregroundStyle(AppTheme.textTertiary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
                 .padding(.bottom, 16)
                 .opacity(appear ? 1 : 0)
-                .animation(.easeOut(duration: 0.5).delay(0.5), value: appear)
+                .animation(AppTheme.Motion.appear.delay(0.5), value: appear)
         }
         .onAppear {
             appear = true
@@ -926,6 +914,19 @@ struct OnboardingPermissionPage: View {
         if let url = URL(string: UIApplication.openSettingsURLString) {
             UIApplication.shared.open(url)
         }
+    }
+}
+
+// MARK: - 공용: "다시 보기" 버튼 라벨 (보조 버튼 — 떠 있는 면)
+private struct OnboardingReplayLabel: View {
+    var body: some View {
+        Label("다시 보기", systemImage: "arrow.counterclockwise")
+            .font(AppTheme.Typography.caption.weight(.semibold))
+            .foregroundStyle(AppTheme.textPrimary)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(AppTheme.elevated)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
     }
 }
 

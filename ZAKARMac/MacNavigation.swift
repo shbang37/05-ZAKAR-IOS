@@ -24,13 +24,13 @@ struct MacPlaceholderView: View {
         VStack(spacing: 14) {
             Image(systemName: systemImage)
                 .font(.system(size: 44, weight: .light))
-                .foregroundStyle(AppTheme.gracefulGold.opacity(0.85))
+                .foregroundStyle(AppTheme.accent.opacity(0.85))
             Text(title)
                 .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.textPrimary)
             Text(subtitle)
                 .font(.callout)
-                .foregroundStyle(AppTheme.subText)
+                .foregroundStyle(AppTheme.textSecondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

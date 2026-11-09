@@ -81,17 +81,17 @@ struct CleanUpView: View {
 
     var body: some View {
         ZStack {
-            PremiumBackground(style: .deep)
+            AppTheme.background.ignoresSafeArea()
             
             // 사진이 없는 경우 자동 재시도
             if photos.isEmpty {
                 VStack(spacing: 20) {
                     ProgressView()
-                        .tint(.white)
+                        .tint(AppTheme.textSecondary)
                         .scaleEffect(1.5)
                     Text("사진 불러오는 중...")
-                        .foregroundColor(.white.opacity(0.7))
-                        .font(.subheadline)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .font(AppTheme.Typography.body)
                 }
                 .onAppear {
                     // 0.5초 후 자동으로 닫기 (상위 View에서 재시도하도록)
@@ -107,21 +107,21 @@ struct CleanUpView: View {
                 // 1. 상단 정보 헤더
                 HStack(alignment: .center) {
                     Button("닫기") { isPresented = false }
-                        .foregroundColor(.white)
-                        .bold()
-                        .frame(width: 60, alignment: .leading)
+                        .font(AppTheme.Typography.headline)
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .frame(width: 60, height: 44, alignment: .leading)
                     
                     Spacer()
                     
                     VStack(spacing: 2) {
                         if photos.indices.contains(currentIndex), let date = photos[currentIndex].creationDate {
                             Text(formatDate(date))
-                                .font(.caption2)
-                                .foregroundColor(.gray)
+                                .font(AppTheme.Typography.caption)
+                                .foregroundStyle(AppTheme.textSecondary)
                         }
                         Text("\(currentIndex + 1) / \(photos.count)")
-                            .font(.caption)
-                            .foregroundColor(.white)
+                            .font(AppTheme.Typography.body.weight(.medium))
+                            .foregroundStyle(AppTheme.textPrimary)
                             .monospacedDigit()
                     }
                     
@@ -129,11 +129,10 @@ struct CleanUpView: View {
                     
                     // 눌러도 즐겨찾기가 바뀌도록 버튼으로 — 스와이프가 어려운 사람·VoiceOver 사용자도 쓸 수 있게
                     Button { toggleFavorite() } label: {
-                        Image(systemName: isImportant ? "star.fill" : "star")
-                            .foregroundColor(isImportant ? AppTheme.gracefulGold : AppTheme.gracefulGold.opacity(0.5))
-                            .font(.headline)
-                            .frame(width: 30, height: 30)
-                            .shadow(color: isImportant ? AppTheme.gracefulGold.opacity(0.5) : .clear, radius: 8)
+                        Image(systemName: isImportant ? "heart.fill" : "heart")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(AppTheme.accent)
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .disabled(isTransitioning)
@@ -143,9 +142,12 @@ struct CleanUpView: View {
                         Task { await exportCurrentPhotoForSharing() }
                     } label: {
                         Image(systemName: "square.and.arrow.up")
-                            .font(.headline)
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 6)
+                    .accessibilityLabel("공유")
                     
                     // 상단 헤더의 가장 오른쪽에 배치
                     TrashBucketButton(count: trashAlbum.count) {
@@ -156,7 +158,6 @@ struct CleanUpView: View {
                         // 2. 부모 뷰(ContentView)에게 휴지통을 열라고 신호를 보냄
                         NotificationCenter.default.post(name: NSNotification.Name("OpenTrash"), object: nil)
                     }
-                    .foregroundColor(.red)
                     // 카드가 날아갈 목적지 좌표 캡처
                     .background(
                         GeometryReader { geo in
@@ -169,13 +170,13 @@ struct CleanUpView: View {
                     )
                     // 휴지통 방향 드래그 중 "받을 준비" 반응: 진행도에 따라 커짐
                     .scaleEffect(isTrashThreshold ? 1.22 : (dragIntent == .trash ? 1.0 + trashProgress * 0.12 : 1.0))
-                    .animation(.spring(response: 0.25, dampingFraction: 0.6), value: isTrashThreshold)
+                    .animation(AppTheme.Motion.quick, value: isTrashThreshold)
                 }
                 .padding(.horizontal)
                 .padding(.top, 10)
 
-                Spacer()
-                
+                Spacer(minLength: 12)
+
                 // 2. 메인 사진 카드 영역
                 ZStack {
                     guideIcons
@@ -185,61 +186,45 @@ struct CleanUpView: View {
                         Image(uiImage: nextImg)
                             .resizable()
                             .scaledToFit()
-                            .frame(width: 340, height: 500)
-                            .cornerRadius(20)
+                            .frame(minWidth: 0, maxWidth: 340, minHeight: 0, maxHeight: 500)
+                            .background(AppTheme.card)
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.cleanCard, style: .continuous))
                             .scaleEffect(nextCardScale)
                             .opacity(nextCardOpacity)
-                            .shadow(color: AppTheme.lightPurple.opacity(0.15), radius: 15)
                     }
 
                     if let image = currentUIImage {
                         Image(uiImage: image)
                             .resizable()
                             .scaledToFit()
-                            .frame(width: 340, height: 500)
-                            .cornerRadius(20)
+                            .frame(minWidth: 0, maxWidth: 340, minHeight: 0, maxHeight: 500)
+                            .background(AppTheme.card)
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.cleanCard, style: .continuous))
                             .overlay(
                                 ZStack {
-                                    // 드래그 방향에 따른 테두리 색상 변화
-                                    RoundedRectangle(cornerRadius: 20)
-                                        .stroke(
-                                            LinearGradient(
-                                                colors: [cardBorderColors.0, cardBorderColors.1],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            ),
-                                            lineWidth: 1.5
-                                        )
-                                    
+                                    // 드래그 방향에 따른 테두리 색 — 평소 옅은 선, 휴지통 쪽 삭제 색, 즐겨찾기 쪽 골드
+                                    RoundedRectangle(cornerRadius: AppTheme.Radius.cleanCard, style: .continuous)
+                                        .stroke(cardBorderColor, lineWidth: 1.5)
+
                                     // 휴지통 임계값 도달 아이콘 (카드 상단 오버레이)
-                                    Image(systemName: "trash.fill")
-                                        .font(.system(size: 46, weight: .bold))
-                                        .foregroundColor(.white)
-                                        .padding(18)
-                                        .background(Circle().fill(Color.red.opacity(0.88)))
-                                        .shadow(color: .red.opacity(0.7), radius: 16)
+                                    thresholdBadge(systemName: "trash.fill",
+                                                   fill: AppTheme.destructive,
+                                                   ink: AppTheme.textPrimary,
+                                                   isOn: isTrashThreshold)
                                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                                         .padding(.top, 20)
-                                        .opacity(isTrashThreshold ? 1.0 : 0.0)
-                                        .scaleEffect(isTrashThreshold ? 1.0 : 0.5)
-                                        .animation(.spring(response: 0.2, dampingFraction: 0.55), value: isTrashThreshold)
-                                    
+
                                     // 즐겨찾기 임계값 도달 아이콘 (카드 하단 오버레이)
-                                    Image(systemName: "star.fill")
-                                        .font(.system(size: 46, weight: .bold))
-                                        .foregroundColor(.white)
-                                        .padding(18)
-                                        .background(Circle().fill(AppTheme.gracefulGold.opacity(0.88)))
-                                        .shadow(color: AppTheme.gracefulGold.opacity(0.7), radius: 16)
+                                    thresholdBadge(systemName: "heart.fill",
+                                                   fill: AppTheme.accent,
+                                                   ink: AppTheme.onAccent,
+                                                   isOn: isFavoriteThreshold)
                                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                                         .padding(.bottom, 20)
-                                        .opacity(isFavoriteThreshold ? 1.0 : 0.0)
-                                        .scaleEffect(isFavoriteThreshold ? 1.0 : 0.5)
-                                        .animation(.spring(response: 0.2, dampingFraction: 0.55), value: isFavoriteThreshold)
                                 }
                             )
-                            .shadow(color: AppTheme.lightPurple.opacity(0.2), radius: 20)
-                            .shadow(color: AppTheme.gracefulGold.opacity(0.15), radius: 15)
+                            // 글로우 대신 아래로 떨어지는 옅은 그림자 하나 — 바탕에서 카드가 떠 보이게
+                            .shadow(color: .black.opacity(0.3), radius: 8, y: 8)
                             .opacity(imageOpacity)
                             .scaleEffect(cardScaleEffect)            // 진행도에 따라 살짝 축소
                             .offset(offset)                          // 손가락 1:1 추적
@@ -286,8 +271,9 @@ struct CleanUpView: View {
                                                     offset = CGSize(width: 0, height: down * 0.65)
                                                     isPullingDown = down > 0
                                                 case .trash:
-                                                    // 손가락 1:1 추적 — 카드가 손을 그대로 따라옴
-                                                    offset = CGSize(width: h, height: v)
+                                                    // 휴지통 버튼으로 가는 레일 위를 따라감 — 레일 방향은 손가락 1:1,
+                                                    // 옆으로 벗어나는 움직임만 줄여 카드가 이리저리 흔들리지 않게
+                                                    offset = railedTrashOffset(h: h, v: v)
                                                     // 위쪽+오른쪽 성분으로 진행도 계산 (회전·축소·색상·버튼 반응용)
                                                     let upward    = max(0, -v)
                                                     let rightward = max(0, h) * 0.4
@@ -321,25 +307,34 @@ struct CleanUpView: View {
                         VStack(spacing: 14) {
                             Image(systemName: "icloud.slash")
                                 .font(.system(size: 40, weight: .light))
-                                .foregroundStyle(.white.opacity(0.7))
+                                .foregroundStyle(AppTheme.textSecondary)
                             Text("이 사진을 불러올 수 없어요")
-                                .font(.headline)
-                                .foregroundStyle(.white)
+                                .font(AppTheme.Typography.headline)
+                                .foregroundStyle(AppTheme.textPrimary)
                             Text("인터넷 연결을 확인하거나 다음 사진으로 넘어가세요")
-                                .font(.footnote)
-                                .foregroundStyle(.white.opacity(0.6))
+                                .font(AppTheme.Typography.caption)
+                                .foregroundStyle(AppTheme.textSecondary)
+                                .multilineTextAlignment(.center)
                             HStack(spacing: 12) {
                                 Button("이전") { changePhoto(next: false) }
+                                    .foregroundStyle(AppTheme.textPrimary)
                                     .disabled(currentIndex == 0)
                                 Button("다음 사진") { changePhoto(next: true) }
                                     .buttonStyle(.borderedProminent)
-                                    .tint(AppTheme.gracefulGold)
+                                    .tint(AppTheme.accent)
+                                    .foregroundStyle(AppTheme.onAccent)
                             }
+                            .font(AppTheme.Typography.body.weight(.medium))
                             .padding(.top, 4)
                         }
-                        .frame(width: 340, height: 500)
+                        .padding(.horizontal, 24)
+                        .frame(minWidth: 0, maxWidth: 340, minHeight: 0, maxHeight: 500)
+                        .background(
+                            RoundedRectangle(cornerRadius: AppTheme.Radius.cleanCard, style: .continuous)
+                                .fill(AppTheme.card)
+                        )
                     } else {
-                        ProgressView().tint(.white)
+                        ProgressView().tint(AppTheme.textSecondary)
                     }
                 }
                 // 카드 원위치 중심 캡처 (offset/scale은 렌더 변환이라 layout frame은 고정)
@@ -352,52 +347,62 @@ struct CleanUpView: View {
                             }
                     }
                 )
-                Spacer()
-            }
-            // Bottom album controls
-            VStack {
-                Spacer()
-                HStack(spacing: 12) {
-                    Button {
-                        presentAddToAlbumPrompt()
-                    } label: {
-                        Image(systemName: "folder.badge.plus")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(AppTheme.dualGradient)
-                            .padding(12)
-                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(AppTheme.lightPurple.opacity(0.12)))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(AppTheme.gracefulGold.opacity(0.25), lineWidth: 1))
-                    }
+                // 화면이 작으면 카드가 줄어들고, 안내·앨범 줄은 카드에 겹치지 않고 그대로 남는다
+                .layoutPriority(1)
 
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(userAlbums, id: \.localIdentifier) { album in
-                                Button {
-                                    addCurrentPhoto(to: album)
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: "folder.fill")
-                                            .foregroundStyle(AppTheme.purpleGradient)
-                                        Text(album.localizedTitle ?? "앨범")
-                                            .lineLimit(1)
-                                            .foregroundColor(.white)
+                Spacer(minLength: 12)
+
+                // 하단: 조작 안내 + 앨범에 넣기
+                VStack(spacing: 12) {
+                    Text("위로 밀면 휴지통 · 아래로 밀면 즐겨찾기 · 좌우로 넘기기")
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .accessibilityHidden(true)  // 카드의 VoiceOver 힌트가 같은 내용을 알려 준다
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("앨범에 넣기")
+                            .font(AppTheme.Typography.caption)
+                            .foregroundStyle(AppTheme.textTertiary)
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(userAlbums, id: \.localIdentifier) { album in
+                                    Button {
+                                        addCurrentPhoto(to: album)
+                                    } label: {
+                                        albumChip(title: album.localizedTitle ?? "앨범",
+                                                  isLastUsed: album.localIdentifier == lastUsedAlbum?.localIdentifier)
                                     }
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .padding(.vertical, 10)
-                                    .padding(.horizontal, 12)
-                                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(AppTheme.lightPurple.opacity(0.10)))
-                                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(AppTheme.lightPurple.opacity(0.3), lineWidth: 1))
+                                    .onDrag {
+                                        // 드래그 시작
+                                        self.draggedAlbum = album
+                                        return NSItemProvider(object: album.localIdentifier as NSString)
+                                    }
+                                    .onDrop(of: [.text], delegate: AlbumDropDelegate(
+                                        album: album,
+                                        albums: $userAlbums,
+                                        draggedAlbum: $draggedAlbum
+                                    ))
                                 }
-                                .onDrag {
-                                    // 드래그 시작
-                                    self.draggedAlbum = album
-                                    return NSItemProvider(object: album.localIdentifier as NSString)
+
+                                Button {
+                                    presentAddToAlbumPrompt()
+                                } label: {
+                                    Image(systemName: "plus")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundStyle(AppTheme.textSecondary)
+                                        .frame(width: 44, height: 44)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                                                .fill(AppTheme.card)
+                                        )
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                                                .stroke(AppTheme.hairline, lineWidth: 1)
+                                        )
                                 }
-                                .onDrop(of: [.text], delegate: AlbumDropDelegate(
-                                    album: album,
-                                    albums: $userAlbums,
-                                    draggedAlbum: $draggedAlbum
-                                ))
+                                .accessibilityLabel("새 앨범에 넣기")
                             }
                         }
                     }
@@ -478,6 +483,27 @@ struct CleanUpView: View {
                       height: trashButtonCenter.y - cardRestCenter.y)
     }
 
+    /// 휴지통 레일에서 옆으로 벗어난 움직임을 얼마나 남길지 (0 = 레일에 고정, 1 = 손가락 그대로)
+    private static let trashRailSideFollow: CGFloat = 0.3
+    /// 레일 옆으로 벗어날 수 있는 최대 거리 (pt)
+    private static let trashRailMaxSide: CGFloat = 36
+
+    /// 휴지통 방향 드래그를 카드 중심 → 휴지통 버튼 직선(레일)에 붙인다.
+    /// 손가락 이동을 레일 방향 성분과 옆 성분으로 나눠, 레일 방향은 그대로 두고 옆 성분만 줄인다.
+    private func railedTrashOffset(h: CGFloat, v: CGFloat) -> CGSize {
+        let target = flyTargetOffset
+        let length = sqrt(target.width * target.width + target.height * target.height)
+        guard length > 1 else { return CGSize(width: h, height: v) }
+        let ux = target.width / length, uy = target.height / length
+        let along = h * ux + v * uy                     // 레일 방향 (휴지통 쪽 +)
+        let sideX = h - along * ux, sideY = v - along * uy
+        let sideLength = sqrt(sideX * sideX + sideY * sideY)
+        let keptSide = min(sideLength * Self.trashRailSideFollow, Self.trashRailMaxSide)
+        let sideScale = sideLength > 0 ? keptSide / sideLength : 0
+        return CGSize(width: along * ux + sideX * sideScale,
+                      height: along * uy + sideY * sideScale)
+    }
+
     /// 현재 카드의 실제 스케일
     /// 드래그 중엔 진행도에 따라 살짝만 축소(들어올린 느낌), 흡입 애니메이션은 imageScale이 담당
     private var cardScaleEffect: CGFloat {
@@ -501,20 +527,47 @@ struct CleanUpView: View {
         dragIntent == .vertical && offset.height > 100
     }
 
-    /// 드래그 의도에 따른 카드 테두리 색상 (topLeading, bottomTrailing)
-    private var cardBorderColors: (Color, Color) {
+    /// 드래그 의도에 따른 카드 테두리 색 — 휴지통 쪽은 삭제 색, 즐겨찾기 쪽은 골드, 평소엔 옅은 선
+    private var cardBorderColor: Color {
         if trashProgress > 0 {
-            return (Color.red.opacity(0.15 + trashProgress * 0.65),
-                    Color.red.opacity(0.08 + trashProgress * 0.32))
+            return AppTheme.destructive.opacity(0.15 + trashProgress * 0.65)
         }
         let v = offset.height
-        let dist = sqrt(offset.width * offset.width + v * v)
-        let progress = min(dist / 80.0, 1.0)
         if dragIntent == .vertical && v > 20 {
-            return (Color.green.opacity(0.15 + progress * 0.65),
-                    Color.green.opacity(0.08 + progress * 0.32))
+            let progress = min(v / 100.0, 1.0)
+            return AppTheme.accent.opacity(0.15 + progress * 0.65)
         }
-        return (AppTheme.gracefulGold.opacity(0.3), AppTheme.lightPurple.opacity(0.25))
+        return AppTheme.hairline
+    }
+
+    /// 임계 거리에 닿았을 때 카드 위에 뜨는 원형 표시 (휴지통·즐겨찾기)
+    private func thresholdBadge(systemName: String, fill: Color, ink: Color, isOn: Bool) -> some View {
+        Image(systemName: systemName)
+            .font(.system(size: 40, weight: .semibold))
+            .foregroundStyle(ink)
+            .padding(18)
+            .background(Circle().fill(fill))
+            .opacity(isOn ? 1.0 : 0.0)
+            .scaleEffect(isOn ? 1.0 : 0.5)
+            .animation(AppTheme.Motion.quick, value: isOn)
+    }
+
+    /// 앨범 버튼 — 마지막에 넣은 앨범만 골드로 표시
+    private func albumChip(title: String, isLastUsed: Bool) -> some View {
+        Text(title)
+            .font(AppTheme.Typography.body.weight(.medium))
+            .lineLimit(1)
+            .foregroundStyle(isLastUsed ? AppTheme.accent : AppTheme.textPrimary)
+            .padding(.horizontal, 16)
+            .frame(height: 44)
+            .background(
+                RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                    .fill(isLastUsed ? AppTheme.accent.opacity(0.12) : AppTheme.card)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
+                    .stroke(isLastUsed ? AppTheme.accent.opacity(0.55) : AppTheme.hairline, lineWidth: 1)
+            )
     }
 
     // MARK: - 방향 힌트 아이콘 (카드 뒤 배경)
@@ -522,18 +575,17 @@ struct CleanUpView: View {
     private var guideIcons: some View {
         Group {
             // 아래 방향 힌트
-            Image(systemName: "star.circle.fill")
+            Image(systemName: "heart.circle.fill")
                 .font(.system(size: 52))
-                .foregroundStyle(AppTheme.goldenGradient)
+                .foregroundStyle(AppTheme.accent)
                 .opacity({
                     if isFavoriteThreshold { return 0.65 }
                     if dragIntent == .vertical && offset.height > 25 { return 0.25 }
                     return 0
                 }())
                 .scaleEffect(isFavoriteThreshold ? 1.15 : 1.0)
-                .shadow(color: AppTheme.gracefulGold.opacity(0.4), radius: 15)
                 .offset(y: 260)
-                .animation(.spring(response: 0.2, dampingFraction: 0.7), value: isFavoriteThreshold)
+                .animation(AppTheme.Motion.quick, value: isFavoriteThreshold)
         }
     }
 
@@ -622,52 +674,55 @@ struct CleanUpView: View {
 
         Task {
             try? await Task.sleep(nanoseconds: 180_000_000)
-            await MainActor.run {
-                currentIndex = nextIndex
+            await MainActor.run { commitPhoto(at: nextIndex) }
+        }
+    }
 
-                if let cached = imageCache[currentIndex] {
-                    currentUIImage = cached
-                } else {
-                    currentUIImage = nil
-                    loadImgWithPreview(at: currentIndex)
-                }
-                preloadAdjacent(around: currentIndex)
-                updateStarStatus()
-                isTransitioning = false   // 다음 카드가 자리 잡았으니 다시 입력을 받는다
+    /// 다음 사진을 현재 카드로 확정한다. 뒤에서 올라온 카드가 있으면 그 자리 그대로 이어받는다.
+    private func commitPhoto(at nextIndex: Int) {
+        currentIndex = nextIndex
 
-                // 다음 카드 오버레이 해제
-                nextCardVisible = false
-                nextCardUIImage = nil
-                nextCardScale = 0.88
-                nextCardOpacity = 0.6
+        if let cached = imageCache[currentIndex] {
+            currentUIImage = cached
+        } else {
+            currentUIImage = nil
+            loadImgWithPreview(at: currentIndex)
+        }
+        preloadAdjacent(around: currentIndex)
+        updateStarStatus()
+        isTransitioning = false   // 다음 카드가 자리 잡았으니 다시 입력을 받는다
 
-                // 위치/의도 리셋 (애니메이션 없이 즉시)
-                offset = .zero
-                isPullingDown = false
-                dragIntent = .undecided
-                currentZoom = 1.0
-                totalZoom = 1.0
+        // 다음 카드 오버레이 해제
+        nextCardVisible = false
+        nextCardUIImage = nil
+        nextCardScale = 0.88
+        nextCardOpacity = 0.6
 
-                if currentUIImage != nil {
-                    // 캐시 히트: 오버레이 카드가 이미 등장 애니메이션을 마치고 완전히 보이는 상태.
-                    // 메인 카드가 opacity 0에서 다시 페이드인하면 같은 사진이
-                    // "나타남→꺼짐→재등장"으로 깜빡이므로, 그대로 이어받는다.
-                    imageOpacity = 1.0
-                    imageScale = 1.0
-                } else {
-                    // 로딩 대기: 빈 상태로 페이드인하지 않고,
-                    // 이미지 도착 시점에 loadImgWithPreview가 등장 애니메이션을 실행
-                    imageOpacity = 0.0
-                    imageScale = 0.88
-                }
-            }
+        // 위치/의도 리셋 (애니메이션 없이 즉시)
+        offset = .zero
+        isPullingDown = false
+        dragIntent = .undecided
+        currentZoom = 1.0
+        totalZoom = 1.0
+
+        if currentUIImage != nil {
+            // 캐시 히트: 오버레이 카드가 이미 등장 애니메이션을 마치고 완전히 보이는 상태.
+            // 메인 카드가 opacity 0에서 다시 페이드인하면 같은 사진이
+            // "나타남→꺼짐→재등장"으로 깜빡이므로, 그대로 이어받는다.
+            imageOpacity = 1.0
+            imageScale = 1.0
+        } else {
+            // 로딩 대기: 빈 상태로 페이드인하지 않고,
+            // 이미지 도착 시점에 loadImgWithPreview가 등장 애니메이션을 실행
+            imageOpacity = 0.0
+            imageScale = 0.88
         }
     }
 
     private func resetPosition() {
         dragIntent = .undecided
         // trashProgress → 0 도 spring으로 부드럽게 복귀 (포물선 역방향)
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.72)) {
+        withAnimation(AppTheme.Motion.cardMove) {
             trashProgress = 0.0
             offset = .zero
             isPullingDown = false
@@ -699,7 +754,22 @@ struct CleanUpView: View {
         // interpolatingSpring의 initialVelocity는 (초당 이동량 / 전체 거리) 정규화 단위
         let initialVelocity = min(velocityAlongPath / distance, 10)
 
-        withAnimation(.interpolatingSpring(stiffness: 240, damping: 26, initialVelocity: initialVelocity)) {
+        // 날아가는 동안 다음 사진이 뒤에서 함께 올라온다 — 다 들어간 뒤에 나오던 0.18초 빈틈을 없앤다
+        // (미리 불러온 사진이 있을 때만. 없으면 예전처럼 도착 뒤 넘김)
+        let nextIndex = currentIndex + 1
+        let nextRises = photos.indices.contains(nextIndex) && imageCache[nextIndex] != nil
+        if nextRises, let cached = imageCache[nextIndex] {
+            nextCardUIImage = cached
+            nextCardScale = 0.94
+            nextCardOpacity = 0.7
+            nextCardVisible = true
+            withAnimation(AppTheme.Motion.cardMove) {
+                nextCardScale = 1.0
+                nextCardOpacity = 1.0
+            }
+        }
+
+        withAnimation(AppTheme.Motion.flyToTrash(initialVelocity: initialVelocity)) {
             offset = target
             trashProgress = 1.0
             imageScale = 0.05
@@ -710,7 +780,7 @@ struct CleanUpView: View {
         }
 
         Task {
-            try? await Task.sleep(nanoseconds: 340_000_000)
+            try? await Task.sleep(for: AppTheme.Motion.flyToTrashArrival)
             await MainActor.run {
                 // 도착 순간: 묵직한 햅틱 + trashAlbum 증가로 버튼 팝 애니메이션 발동
                 UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
@@ -724,7 +794,11 @@ struct CleanUpView: View {
                 trashProgress = 0.0
                 imageScale = 1.0
                 offset = .zero
-                changePhoto(next: true)
+                if nextRises {
+                    commitPhoto(at: nextIndex)
+                } else {
+                    changePhoto(next: true)
+                }
             }
         }
     }
@@ -746,7 +820,7 @@ struct CleanUpView: View {
                 toggleFavorite()
                 // 같은 사진 유지: 위치 리셋 후 fade in
                 offset = .zero
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) {
+                withAnimation(AppTheme.Motion.cardMove) {
                     imageOpacity = 1.0
                 }
             }
@@ -771,7 +845,7 @@ struct CleanUpView: View {
             if index == currentIndex {
                 currentUIImage = cached
                 if imageOpacity == 0 {
-                    withAnimation(.spring(response: 0.38, dampingFraction: 0.72)) {
+                    withAnimation(AppTheme.Motion.cardMove) {
                         imageOpacity = 1.0
                         imageScale = 1.0
                     }
@@ -809,7 +883,7 @@ struct CleanUpView: View {
                         // 로딩을 기다리던 카드: 이미지가 도착한 시점에 등장 애니메이션
                         // (advanceToNext가 opacity 0으로 대기시켜 둠)
                         if self.imageOpacity == 0, self.currentUIImage != nil {
-                            withAnimation(.spring(response: 0.38, dampingFraction: 0.72)) {
+                            withAnimation(AppTheme.Motion.cardMove) {
                                 self.imageOpacity = 1.0
                                 self.imageScale = 1.0
                             }

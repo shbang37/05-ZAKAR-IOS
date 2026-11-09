@@ -7,55 +7,31 @@ struct HomeSummaryCard: View {
     var estimatedSavedMB: Double?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // 헤더
-            HStack {
-                Label("요약", systemImage: "sparkles")
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(AppTheme.dualGradient)
-                Spacer()
-            }
+        // 한 장의 카드에 숫자 세 칸 — 정리할 그룹만 골드로 강조
+        HStack(spacing: 0) {
+            summaryItem(
+                title: "정리할 그룹",
+                value: "\(groupsCount)",
+                isHighlighted: groupsCount > 0
+            )
 
-            Divider()
-                .background(AppTheme.gracefulGold.opacity(0.2))
+            summaryDivider
 
-            // 통계 3개
-            HStack(spacing: 0) {
-                summaryItem(
-                    icon: "square.on.square",
-                    title: "정리 대상",
-                    value: "\(groupsCount)그룹",
-                    color: groupsCount > 0 ? AppTheme.gracefulGold : .white
-                )
+            summaryItem(title: "최근 정리", value: lastCleanupText)
 
-                summaryDivider
+            summaryDivider
 
-                summaryItem(
-                    icon: "calendar",
-                    title: "최근 정리",
-                    value: lastCleanupText,
-                    color: AppTheme.lightPurple
-                )
-
-                summaryDivider
-
-                summaryItem(
-                    icon: "internaldrive",
-                    title: "절감(추정)",
-                    value: savedText,
-                    color: AppTheme.gracefulGold
-                )
-            }
+            summaryItem(title: "절감(추정)", value: savedText)
         }
-        .padding(18)
-        .background(GlassCard(cornerRadius: 22))
+        .fixedSize(horizontal: false, vertical: true)  // 구분선이 글자 높이만큼만
+        .padding(.vertical, 16)
+        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
 
     private var summaryDivider: some View {
         Rectangle()
-            .fill(Color.white.opacity(0.08))
-            .frame(width: 0.5)
-            .padding(.vertical, 4)
+            .fill(AppTheme.hairline)
+            .frame(width: 1)
     }
 
     private var lastCleanupText: String {
@@ -75,31 +51,27 @@ struct HomeSummaryCard: View {
             : String(format: "%.0fMB", mb)
     }
 
-    private func summaryItem(icon: String, title: String, value: String, color: Color) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(color.opacity(0.85))
-
+    private func summaryItem(title: String, value: String, isHighlighted: Bool = false) -> some View {
+        VStack(spacing: 4) {
             Text(value)
-                .font(.system(size: 17, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
+                .font(AppTheme.Typography.title)
+                .foregroundStyle(isHighlighted ? AppTheme.accent : AppTheme.textPrimary)
+                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
             Text(title)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.5))
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }
 
 #Preview {
     ZStack {
-        LinearGradient(colors: [.black, Color(red: 0.08, green: 0.09, blue: 0.12)],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-            .ignoresSafeArea()
+        AppTheme.background.ignoresSafeArea()
         HomeSummaryCard(groupsCount: 12, lastCleanupDate: .now, estimatedSavedMB: 320)
             .padding()
     }

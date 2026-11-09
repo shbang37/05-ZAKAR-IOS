@@ -3,7 +3,7 @@ import Photos
 
 // ============================================================
 // ComparableThumbnail — 그룹 비교 모드의 사진 카드
-// 상태: 대표(골드 보더+글로우+★) / 유지 / 삭제(desaturate+dim+✕)
+// 상태: 대표(골드 보더+대표 배지) / 유지 / 삭제(desaturate+dim+✕)
 // 상호작용: hover 확대(1.04/120ms), 클릭=유지·삭제 토글, ★=대표 교체
 // 핸드오프 값: radius14, bg #403858, border 2px, saturate0.4·brightness0.72
 // ============================================================
@@ -48,7 +48,7 @@ struct ComparableThumbnail: View {
     private var thumbnail: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 14)
-                .fill(AppTheme.darkPurple)   // #403858
+                .fill(AppTheme.card)   // #403858
 
             MacAssetThumbnail(asset: asset, size: size)
                 .saturation(isDelete ? 0.4 : 1.0)
@@ -62,15 +62,15 @@ struct ComparableThumbnail: View {
             // 상태 오버레이
             if isRepresentative {
                 RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(AppTheme.gracefulGold, lineWidth: 3)
-                badge(text: "★ 대표", bg: AppTheme.gracefulGold, fg: AppTheme.deepPurple, alignment: .topLeading)
+                    .strokeBorder(AppTheme.accent, lineWidth: 3)
+                badge(text: "대표", bg: AppTheme.accent, fg: AppTheme.onAccent, alignment: .topLeading)
             } else {
                 RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 2)
+                    .strokeBorder(AppTheme.hairline, lineWidth: 2)
                 if isDelete {
                     deleteOverlay
                 } else {
-                    badge(text: "유지", bg: .white.opacity(0.85), fg: AppTheme.deepPurple, alignment: .topLeading)
+                    badge(text: "유지", bg: AppTheme.textPrimary, fg: AppTheme.onAccent, alignment: .topLeading)
                 }
             }
 
@@ -81,7 +81,7 @@ struct ComparableThumbnail: View {
                     HStack {
                         Image(systemName: "heart.fill")
                             .font(.callout)
-                            .foregroundStyle(AppTheme.gracefulGold)
+                            .foregroundStyle(AppTheme.accent)
                             .padding(6)
                             .background(Circle().fill(.black.opacity(0.55)))
                         Spacer()
@@ -98,8 +98,8 @@ struct ComparableThumbnail: View {
                         Label("휴지통에 있음", systemImage: "trash.fill")
                             .font(.caption2.weight(.bold))
                             .padding(.horizontal, 7).padding(.vertical, 3)
-                            .background(Capsule().fill(Color.red.opacity(0.85)))
-                            .foregroundStyle(.white)
+                            .background(Capsule().fill(AppTheme.destructive))
+                            .foregroundStyle(AppTheme.textPrimary)
                     }
                     Spacer()
                 }
@@ -114,8 +114,8 @@ struct ComparableThumbnail: View {
                         Label("대표로  R", systemImage: "star")
                             .font(.caption.weight(.semibold))
                             .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(Capsule().fill(AppTheme.gracefulGold))
-                            .foregroundStyle(AppTheme.deepPurple)
+                            .background(Capsule().fill(AppTheme.accent))
+                            .foregroundStyle(AppTheme.onAccent)
                     }
                     .buttonStyle(.plain)
                     .padding(.bottom, 10)
@@ -123,8 +123,6 @@ struct ComparableThumbnail: View {
             }
         }
         .frame(width: size, height: size)
-        .shadow(color: isRepresentative ? AppTheme.gracefulGold.opacity(0.5) : .clear,
-                radius: isRepresentative ? 16 : 0)
         .contentShape(RoundedRectangle(cornerRadius: 14))
         .onTapGesture { onToggle() }
     }
@@ -135,7 +133,7 @@ struct ComparableThumbnail: View {
                 Spacer()
                 Image(systemName: "xmark.circle.fill")
                     .font(.title2)
-                    .foregroundStyle(.white, .red.opacity(0.85))
+                    .foregroundStyle(AppTheme.textPrimary, AppTheme.destructive)
                     .padding(8)
             }
             Spacer()
@@ -160,6 +158,6 @@ struct ComparableThumbnail: View {
     private var caption: some View {
         Text(isDelete ? "삭제 예정" : (isRepresentative ? "대표" : "유지"))
             .font(.caption2)
-            .foregroundStyle(isDelete ? Color.red.opacity(0.9) : AppTheme.subText)
+            .foregroundStyle(isDelete ? AppTheme.destructive : AppTheme.textSecondary)
     }
 }
