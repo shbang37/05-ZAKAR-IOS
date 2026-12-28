@@ -21,7 +21,7 @@ struct ProfileView: View {
                         profileCard
 
                         // 구글 드라이브 연결 카드
-                        driveConnectionCard
+                        // 개인 구글 드라이브 연결은 쓰지 않는다 — 송도청 드라이브는 ZAKAR 로그인만으로 쓴다 (driveConnectionCard 보존)
 
                         // 역할 안내
                         roleInfoCard

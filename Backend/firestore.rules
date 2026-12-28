@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'approved';
+    }
+
+    // 회원가입 화면이 로그인 전에 부서 목록을 읽는다.
+    match /departments/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid || isAdmin();
+      allow list: if isAdmin();
+      // 가입 신청은 항상 '일반 동역자 · 승인 대기'로만 만들 수 있다.
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'name', 'department', 'role', 'status', 'requestedAt'])
+        && request.resource.data.role == 'member'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.email is string
+        && request.resource.data.email.lower() == request.auth.token.email.lower();
+      // 승인·역할·부서는 관리자만 바꾼다.
+      allow update: if isAdmin();
+      allow delete: if signedIn() && request.auth.uid == uid || isAdmin();
+    }
+    // 그 밖의 문서는 기본 거부. 서버(Admin SDK)만 접근한다.
+  }
+}

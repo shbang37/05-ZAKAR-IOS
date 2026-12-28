@@ -158,6 +158,7 @@ struct VideoPickerView: View {
                 VideoThumbnail(asset: asset)
                     .frame(width: 120, height: 120)
                     .clipped()
+                    .allowsHitTesting(false) // 칸 밖으로 넘친 이미지가 옆 칸의 터치를 가로채지 않게 한다
                 
                 // 재생 시간 표시
                 VStack {
@@ -203,6 +204,7 @@ struct VideoPickerView: View {
                         .padding(6)
                 }
             }
+            .contentShape(Rectangle())
         }
         .clipShape(Rectangle())
     }
@@ -311,11 +313,8 @@ struct VideoPickerView: View {
     }
     
     private var uploadPathPreviewCard: some View {
-        let department = auth.currentUser?.department ?? "부서"
-        let year = Calendar.current.component(.year, from: Date())
-        let dateStr = Date().formatted(date: .numeric, time: .omitted).replacingOccurrences(of: "/", with: "-")
-        let folderPath = "ZAKAR/\(department)/\(year)/\(dateStr)_\(eventName.isEmpty ? "이벤트명" : eventName)/"
-        let sampleFileName = "VIDEO_\(dateStr.replacingOccurrences(of: "-", with: ""))_001.mp4"
+        let folderPath = ChurchArchive.folderPreview(eventName: eventName, year: ChurchArchive.eventYear(for: selectedAssets))
+        let sampleFileName = "20260801_143022_IMG_1234.mov"
         
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -405,6 +404,12 @@ struct VideoPickerView: View {
         let assetArray = Array(selectedAssets)
 
         switch destination {
+        case .church(let archive):
+            // ── 송도청 드라이브 업로드 (서버 경유, 원본) ───────────
+            selectedAssets.removeAll()
+            dismiss()
+            await archive.upload(assets: assetArray, eventName: eventName)
+
         case .aws(let awsService, let department, let userId):
             // ── AWS S3 업로드 ─────────────────────────────────────
             print("[VideoPicker→AWS] dept=\(department), event=\(eventName)")

@@ -165,6 +165,7 @@ struct PhotoSelectionView: View {
                 AsyncImage(asset: asset)
                     .frame(width: size, height: size)
                     .clipped()
+                    .allowsHitTesting(false) // 칸 밖으로 넘친 이미지가 옆 칸의 터치를 가로채지 않게 한다
 
                 // 선택 시 골드 2pt 테두리 (색 덮개 대신)
                 if isSelected {
@@ -194,6 +195,7 @@ struct PhotoSelectionView: View {
             .frame(width: size, height: size)
             // 그리드 사진 모서리 (디자인 규칙 photo 4)
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -309,11 +311,8 @@ struct PhotoSelectionView: View {
     }
     
     private var uploadPathPreviewCard: some View {
-        let department = auth.currentUser?.department ?? "부서"
-        let year = Calendar.current.component(.year, from: Date())
-        let dateStr = Date().formatted(date: .numeric, time: .omitted).replacingOccurrences(of: "/", with: "-")
-        let folderPath = "ZAKAR/\(department)/\(year)/\(dateStr)_\(eventName.isEmpty ? "이벤트명" : eventName)/"
-        let sampleFileName = "\(department)_\(dateStr.replacingOccurrences(of: "-", with: ""))_143022_IMG_1234.jpg"
+        let folderPath = ChurchArchive.folderPreview(eventName: eventName, year: ChurchArchive.eventYear(for: selectedAssets))
+        let sampleFileName = "20260801_143022_IMG_1234.heic"
         
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -436,6 +435,12 @@ struct PhotoSelectionView: View {
         let assetArray = Array(selectedAssets)
 
         switch destination {
+        case .church(let archive):
+            // ── 송도청 드라이브 업로드 (서버 경유, 원본) ───────────
+            selectedAssets.removeAll()
+            dismiss()
+            await archive.upload(assets: assetArray, eventName: eventName)
+
         case .aws(let awsService, let department, let userId):
             // ── AWS S3 업로드 ─────────────────────────────────────
             print("[PhotoSelection→AWS] dept=\(department), event=\(eventName)")

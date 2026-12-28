@@ -616,7 +616,7 @@ struct OnboardingArchivePage: View {
                 Text("안전한 아카이브")
                     .font(AppTheme.Typography.title)
                     .foregroundStyle(AppTheme.textPrimary)
-                Text("Synology NAS 또는 Google Drive에\n자동으로 백업·보관합니다")
+                Text("고른 사진을 교회 드라이브에\n원본 그대로 보관합니다")
                     .font(AppTheme.Typography.body)
                     .foregroundStyle(AppTheme.textSecondary)
                     .multilineTextAlignment(.center)
@@ -635,7 +635,7 @@ struct OnboardingArchivePage: View {
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(uploadPhase > 0 ? AppTheme.accent : AppTheme.textSecondary)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Synology NAS")
+                        Text("교회 드라이브")
                             .font(AppTheme.Typography.body.weight(.bold))
                             .foregroundStyle(AppTheme.textPrimary)
                         Text(uploadPhase == 0 ? "연결 대기 중..." : "192.168.1.100 · 연결됨")
@@ -706,7 +706,7 @@ struct OnboardingArchivePage: View {
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark.shield.fill")
                             .foregroundStyle(AppTheme.accent)
-                        Text("4장이 NAS에 안전하게 보관되었습니다")
+                        Text("4장이 교회 드라이브에 보관되었습니다")
                             .font(AppTheme.Typography.caption.weight(.semibold))
                             .foregroundStyle(AppTheme.accent)
                     }

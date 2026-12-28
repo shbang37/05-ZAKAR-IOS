@@ -68,6 +68,7 @@ struct ArchiveView: View {
     enum UploadDestination {
         case aws(service: AWSService, department: String, userId: String)
         case googleDrive
+        case church(ChurchArchive)
     }
 
     // MARK: - 현재 사용자 부서 정보

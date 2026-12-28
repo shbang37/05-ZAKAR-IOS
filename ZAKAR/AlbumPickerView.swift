@@ -78,8 +78,8 @@ struct AlbumPickerView: View {
             
             VStack(alignment: .leading, spacing: 6) {
                 Text("1. 앨범을 선택하면 앨범명 기반 이벤트명이 자동 생성됩니다")
-                Text("2. 폴더 경로: ZAKAR/\(auth.currentUser?.department ?? "부서")/연도/\(auth.currentUser?.department ?? "부서")_날짜_이벤트명/")
-                Text("3. 파일명: 원본명.확장자")
+                Text("2. 폴더 경로: 송도청 드라이브 / ZAKAR 사진 / 연도 / 이벤트명")
+                Text("3. 파일명: 촬영시각_원본명.확장자 (원본 화질)")
             }
             .font(AppTheme.Typography.caption)
             .foregroundStyle(AppTheme.textSecondary)
@@ -136,6 +136,7 @@ struct AlbumPickerView: View {
             }
             .padding(14)
             .background(GlassCard(cornerRadius: AppTheme.Radius.card))
+            .contentShape(Rectangle())
         }
     }
     
@@ -148,6 +149,7 @@ struct AlbumPickerView: View {
                 AsyncImage(asset: asset)
                     .frame(width: 60, height: 60)
                     .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous))
+                    .allowsHitTesting(false) // 칸 밖으로 넘친 이미지가 옆 칸의 터치를 가로채지 않게 한다
             } else {
                 RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous)
                     .fill(AppTheme.elevated)
@@ -281,11 +283,9 @@ struct AlbumPickerView: View {
     }
     
     private func uploadPathPreview(album: AlbumInfo) -> some View {
-        let department = auth.currentUser?.department ?? "부서"
-        let year = Calendar.current.component(.year, from: album.endDate ?? Date())
-        let dateStr = (album.endDate ?? Date()).formatted(date: .numeric, time: .omitted).replacingOccurrences(of: "/", with: "-")
-        let folderPath = "ZAKAR/\(department)/\(year)/\(department)_\(dateStr)_\(eventName)/"
-        let sampleFileName = "IMG_1234.jpg"
+        let year = Calendar(identifier: .gregorian).component(.year, from: album.startDate ?? Date())
+        let folderPath = ChurchArchive.folderPreview(eventName: eventName, year: year)
+        let sampleFileName = "20260801_143022_IMG_1234.heic"
         
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -409,6 +409,12 @@ struct AlbumPickerView: View {
         guard !assetArray.isEmpty else { return }
 
         switch destination {
+        case .church(let archive):
+            // ── 송도청 드라이브 업로드 (서버 경유, 원본) ───────────
+            selectedAlbum = nil
+            dismiss()
+            await archive.upload(assets: assetArray, eventName: eventName)
+
         case .aws(let awsService, let department, let userId):
             // ── AWS S3 업로드 ─────────────────────────────────────
             print("[AlbumPicker→AWS] dept=\(department), event=\(eventName)")

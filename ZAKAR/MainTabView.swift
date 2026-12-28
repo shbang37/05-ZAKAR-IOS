@@ -39,7 +39,7 @@ struct MainTabView: View {
                     }
                     .tag(1)
 
-                ArchiveView()
+                ChurchArchiveView()
                     .tabItem {
                         Image(systemName: "externaldrive.connected.to.line.below")
                         Text("아카이브")

@@ -1,0 +1,5 @@
+node_modules/
+*.log
+.firebase/
+# 구글 연결 파일은 저장소에 두지 않는다
+client_secret*.json

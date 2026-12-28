@@ -240,10 +240,7 @@ struct DocumentPickerView: View {
     }
     
     private var uploadPathPreview: some View {
-        let department = auth.currentUser?.department ?? "부서"
-        let year = Calendar.current.component(.year, from: Date())
-        let dateStr = Date().formatted(date: .numeric, time: .omitted).replacingOccurrences(of: "/", with: "-")
-        let folderPath = "ZAKAR/\(department)/\(year)/\(dateStr)_\(eventName.isEmpty ? "이벤트명" : eventName)/"
+        let folderPath = ChurchArchive.folderPreview(eventName: eventName, year: Calendar(identifier: .gregorian).component(.year, from: Date()))
         
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -325,6 +322,12 @@ struct DocumentPickerView: View {
         let urlsToUpload = selectedURLs
 
         switch destination {
+        case .church(let archive):
+            // ── 송도청 드라이브 업로드 (서버 경유, 원본) ───────────
+            selectedURLs.removeAll()
+            dismiss()
+            await archive.upload(documents: urlsToUpload, eventName: eventName)
+
         case .aws:
             // AWS 문서 업로드는 추후 지원 예정 — 현재는 Google Drive로 fallback
             // (AWSService에 enqueueAndUploadFiles(urls:) 추가 후 전환)
