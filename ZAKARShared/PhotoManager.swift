@@ -951,33 +951,32 @@ class PhotoManager: ObservableObject {
     /// 즐겨찾기한 사진은 대표가 아니어도 남긴다 — 즐겨찾기 2장인 그룹에서 1장이 휴지통으로 가지 않게
     func autoCleanAllGroups() async -> (keptCount: Int, removedCount: Int) {
         // 스냅샷은 main에서 (@Published 안전 접근)
-        let groups = await MainActor.run { () -> [[PHAsset]] in
+        let (groups, trashed) = await MainActor.run { () -> ([[PHAsset]], Set<String>) in
             self.isAutoCleaning = true
-            return self.groupedPhotos
+            return (self.groupedPhotos, Set(self.trashAssets.map(\.localIdentifier)))
         }
 
-        var kept: [PHAsset] = []
-        var removed: [PHAsset] = []
-
+        var results: [(best: PHAsset, discarded: [PHAsset])] = []
         for group in groups {
-            if let best = await selectBestPhoto(from: group) {
-                kept.append(best)
-                let favoriteIDs = Self.currentFavoriteIDs(in: group)
-                let discarded = group.filter { $0 != best && !favoriteIDs.contains($0.localIdentifier) }
-                removed.append(contentsOf: discarded)
-
-                // ML 학습 데이터 기록
-                recordUserChoice(kept: best, discarded: discarded)
-            }
+            // 이미 휴지통에 있는 사진을 대표로 뽑으면 그 그룹이 통째로 휴지통에 간다.
+            let remaining = group.filter { !trashed.contains($0.localIdentifier) }
+            guard remaining.count > 1, let best = await selectBestPhoto(from: remaining) else { continue }
+            let favoriteIDs = Self.currentFavoriteIDs(in: remaining)
+            results.append((best, remaining.filter { $0 != best && !favoriteIDs.contains($0.localIdentifier) }))
         }
 
         // 휴지통으로 이동 — 파일을 직접 고치지 않고 화면과 같은 목록(trashAssets)을 거쳐 저장한다.
         // 파일만 고치면 화면의 휴지통 목록이 다음 저장 때 이 결과를 덮어써 버린다.
-        await MainActor.run {
+        let (kept, removed) = await MainActor.run { [results] () -> ([PHAsset], [PHAsset]) in
             var seen = Set(self.trashAssets.map(\.localIdentifier))
-            self.trashAssets.append(contentsOf: removed.filter { seen.insert($0.localIdentifier).inserted })
+            // 고르는 동안 대표를 휴지통에 넣었으면 그 그룹은 건드리지 않는다.
+            let valid = results.filter { !seen.contains($0.best.localIdentifier) }
+            let removed = valid.flatMap(\.discarded).filter { seen.insert($0.localIdentifier).inserted }
+            for result in valid { self.recordUserChoice(kept: result.best, discarded: result.discarded) }
+            self.trashAssets.append(contentsOf: removed)
             self.saveTrash()
             self.isAutoCleaning = false
+            return (valid.map(\.best), removed)
         }
         print("ZAKAR Log: Auto-cleaned \(groups.count) groups - kept: \(kept.count), removed: \(removed.count)")
         return (kept.count, removed.count)

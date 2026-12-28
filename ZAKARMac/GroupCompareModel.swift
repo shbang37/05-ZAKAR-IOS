@@ -109,7 +109,10 @@ final class GroupCompareSession: ObservableObject {
         let current = decisions[index]
         decisions[index].keepSet = defaultKeep(current.assets, rep: current.representative)
         let group = current.assets
-        guard let best = await pm.selectBestPhoto(from: group) else { return }
+        // 다른 화면에서 이미 휴지통에 넣은 사진은 대표로 뽑지 않는다.
+        let inTrash = Set(pm.trashAssets.map(\.localIdentifier))
+        let remaining = group.filter { !inTrash.contains($0.localIdentifier) }
+        guard let best = await pm.selectBestPhoto(from: remaining.isEmpty ? group : remaining) else { return }
         // 계산하는 동안 사용자가 ⏎로 정리했거나 손댔을 수 있다 — 기다린 뒤 다시 확인해야
         // 이미 휴지통에 들어간 사진이 '대표(유지)'로 바뀌어 보이는 일이 없다.
         guard isUntouched(index), decisions[index].assets.map(\.localIdentifier) == group.map(\.localIdentifier) else { return }
@@ -204,11 +207,13 @@ final class GroupCompareSession: ObservableObject {
 
         let toAdd = before.assets.filter { deleteIDs.contains($0.localIdentifier) && !inTrash.contains($0.localIdentifier) }
         // 휴지통에서 꺼낼 사진: 이 그룹이 전에 넣었는데 이번엔 남기는 사진 +
-        // 다른 화면에서 휴지통에 넣었지만 여기서 사용자가 직접 "유지"로 정한 사진
+        // 다른 화면에서 휴지통에 넣었지만 여기서 사용자가 직접 "유지"로 정한 사진 +
+        // 화면에 '대표(유지)'로 보이는 사진 (안 꺼내면 그룹이 통째로 휴지통에 남는다)
         let toRestore = before.assets.filter {
             let id = $0.localIdentifier
             return inTrash.contains(id) && !deleteIDs.contains(id)
-                && (before.trashedIDs.contains(id) || before.explicitKeep.contains(id))
+                && (before.trashedIDs.contains(id) || before.explicitKeep.contains(id)
+                    || (id == before.representative.localIdentifier && !toAdd.isEmpty))
         }
 
         if !toAdd.isEmpty {

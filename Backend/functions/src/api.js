@@ -73,7 +73,9 @@ export function createApi({ verifyToken, getUser, store, drive, rootFolderId, no
     await requirePrivateRoot();
     const event = await owned(body.eventId, 'event', user);
     // 응답을 못 받아 다시 올리는 경우 같은 파일을 두 번 쌓지 않는다.
-    const same = await drive.list({
+    // 촬영 시각이 없는 문서는 고친 뒤에도 이름과 크기가 같을 수 있어, 두 번 쌓이더라도 빠뜨리지 않는다.
+    const comparable = takenAt || /^(image|video)\//.test(contentType);
+    const same = !comparable ? { files: [] } : await drive.list({
       query: `'${event.id}' in parents and trashed=false and name='${escapeQuery(name)}'`, orderBy: 'createdTime',
     });
     const existing = same.files.find((f) => Number(f.size) === size

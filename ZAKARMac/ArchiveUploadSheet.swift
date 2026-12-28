@@ -157,6 +157,11 @@ struct ArchiveUploadSheet: View {
                 .font(.caption)
                 .foregroundStyle(AppTheme.textSecondary)
 
+            Text(ChurchArchive.sharingNotice)
+                .font(.caption)
+                .foregroundStyle(AppTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
             HStack {
                 Spacer()
                 Button("취소") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -184,7 +189,7 @@ struct ArchiveUploadSheet: View {
     }
 
     private var canStart: Bool {
-        list != nil && count > 0 && !trimmedName.isEmpty && trimmedName.count <= 60
+        list != nil && count > 0 && !trimmedName.isEmpty && trimmedName.count <= ChurchArchive.maxEventName
     }
 
     @ViewBuilder

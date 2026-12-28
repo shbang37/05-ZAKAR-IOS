@@ -32,7 +32,13 @@
 		70B66E932F42151300561FF1 /* Exceptions for "ZAKAR" folder in "ZAKAR" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				ARCHITECTURE.md,
+				FRONTEND_BACKEND.md,
 				Info.plist,
+				PLAN_v2.0.md,
+				PRD_v2.0.md,
+				README.md,
+				TRD_v2.0.md,
 			);
 			target = 70EA55FA2F39DC1B005866CB /* ZAKAR */;
 		};
@@ -43,11 +49,21 @@
 			);
 			target = D1AC0000000000000000A003 /* ZAKAR Mac */;
 		};
+		D1AC0000000000000000A00C /* Exceptions for "ZAKARShared" folder in "ZAKARAdmin" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				LocalDB.swift,
+			);
+			target = 707366642F433FA000AED26A /* ZAKARAdmin */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		D1AC0000000000000000A00A /* ZAKARShared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				D1AC0000000000000000A00C /* Exceptions for "ZAKARShared" folder in "ZAKARAdmin" target */,
+			);
 			path = ZAKARShared;
 			sourceTree = "<group>";
 		};
@@ -210,10 +226,11 @@
 				};
 			};
 			buildConfigurationList = 70EA55F62F39DC1B005866CB /* Build configuration list for PBXProject "ZAKAR" */;
-			developmentRegion = en;
+			developmentRegion = ko;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				ko,
 				Base,
 			);
 			mainGroup = 70EA55F22F39DC1B005866CB;
@@ -545,7 +562,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = 3WZ7DUJB2W;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -563,7 +580,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.15;
+				MARKETING_VERSION = 1.16;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zakar.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -584,7 +601,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = 3WZ7DUJB2W;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -602,7 +619,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.15;
+				MARKETING_VERSION = 1.16;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zakar.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

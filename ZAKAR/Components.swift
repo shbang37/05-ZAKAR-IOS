@@ -203,10 +203,18 @@ struct TrashView: View {
                     }
                     .frame(maxHeight: .infinity)
 
+                    if !trashAssets.isEmpty {
+                        Text("아직 휴대폰에 남아 있어요. '완전히 삭제'를 눌러야 지워집니다.")
+                            .font(AppTheme.Typography.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                    }
                     actionBar
                 }
             }
-            .navigationTitle("임시 휴지통")
+            .navigationTitle("휴지통")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(AppTheme.card, for: .navigationBar)
             .toolbar {
@@ -275,6 +283,12 @@ struct TrashView: View {
                             .shadow(color: .black.opacity(0.5), radius: 3)
                             .padding(6)
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(asset.creationDate.map { "\($0.formatted(date: .long, time: .shortened)) 사진" } ?? "사진")
+                    .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAction {
+                        if isSelected { selectedIDs.remove(asset.localIdentifier) } else { selectedIDs.insert(asset.localIdentifier) }
+                    }
                 }
             }
             .padding(8)
@@ -284,7 +298,7 @@ struct TrashView: View {
     private var actionBar: some View {
         HStack(spacing: 10) {
             let hasSelection = !selectedIDs.isEmpty
-            let restoreLabel = hasSelection ? "선택 복구 (\(selectedIDs.count))" : "전체 복구"
+            let restoreLabel = hasSelection ? "\(selectedIDs.count)장 복원" : "모두 복원"
 
             Button(restoreLabel) {
                 // 탭 시점에 현재 상태로 대상 계산 (렌더 시점 캡처 문제 방지)
@@ -302,7 +316,7 @@ struct TrashView: View {
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
             .disabled(trashAssets.isEmpty)
 
-            let deleteLabel = hasSelection ? "선택 삭제 (\(selectedIDs.count))" : "전체 삭제"
+            let deleteLabel = hasSelection ? "\(selectedIDs.count)장 완전히 삭제" : "모두 완전히 삭제"
             Button(deleteLabel) {
                 // 탭 시점에 현재 trashAssets 기준으로 대상 재계산
                 let targets = hasSelection

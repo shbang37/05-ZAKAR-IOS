@@ -77,8 +77,8 @@ struct AlbumPickerView: View {
             }
             
             VStack(alignment: .leading, spacing: 6) {
-                Text("1. 앨범을 선택하면 앨범명 기반 이벤트명이 자동 생성됩니다")
-                Text("2. 폴더 경로: 송도청 드라이브 / ZAKAR 사진 / 연도 / 이벤트명")
+                Text("1. 앨범을 선택하면 앨범명 기반 행사 이름이 자동 생성됩니다")
+                Text("2. 폴더 경로: 송도청 드라이브 / ZAKAR 사진 / 연도 / 행사 이름")
                 Text("3. 파일명: 촬영시각_원본명.확장자 (원본 화질)")
             }
             .font(AppTheme.Typography.caption)
@@ -176,7 +176,7 @@ struct AlbumPickerView: View {
         .padding(.vertical, 60)
     }
     
-    // MARK: - 앨범 상세 (이벤트명 입력 및 확인)
+    // MARK: - 앨범 상세 (행사 이름 입력 및 확인)
     private func albumDetailView(album: AlbumInfo) -> some View {
         NavigationView {
             ZStack {
@@ -187,7 +187,7 @@ struct AlbumPickerView: View {
                         // 앨범 정보
                         albumInfoCard(album: album)
                         
-                        // 이벤트명 입력
+                        // 행사 이름 입력
                         eventNameInputCard(album: album)
                         
                         // 업로드 경로 미리보기
@@ -260,12 +260,15 @@ struct AlbumPickerView: View {
                 Image(systemName: "pencil")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(AppTheme.accent)
-                Text("이벤트명")
+                Text("행사 이름")
                     .font(AppTheme.Typography.body.weight(.bold))
                     .foregroundStyle(AppTheme.textPrimary)
             }
             
-            TextField("이벤트명 입력", text: $eventName)
+            TextField("행사 이름 입력", text: $eventName)
+                .onChange(of: eventName) { _, name in
+                    if name.count > ChurchArchive.maxEventName { eventName = String(name.prefix(ChurchArchive.maxEventName)) }
+                }
                 .font(AppTheme.Typography.body)
                 .foregroundStyle(AppTheme.textPrimary)
                 .tint(AppTheme.accent)
@@ -301,6 +304,10 @@ struct AlbumPickerView: View {
                 pathRow(label: "폴더", value: folderPath)
                 pathRow(label: "파일 예시", value: sampleFileName)
             }
+            Text(ChurchArchive.sharingNotice)
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

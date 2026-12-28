@@ -1,5 +1,9 @@
 import SwiftUI
 
+enum AppLinks {
+    static let privacyPolicy = URL(string: "https://github.com/shbang37/05-ZAKAR-IOS/blob/main/PRIVACY_POLICY.md")!
+}
+
 // MARK: - 내 정보 화면 (일반 사용자)
 struct ProfileView: View {
     @EnvironmentObject private var auth: AuthService
@@ -7,7 +11,6 @@ struct ProfileView: View {
     @State private var showSignOutAlert = false
     @State private var showDriveError = false
     @State private var showDeleteAccountAlert = false
-    @State private var isDeleting = false
 
     var body: some View {
         NavigationView {
@@ -23,7 +26,7 @@ struct ProfileView: View {
                         // 구글 드라이브 연결 카드
                         // 개인 구글 드라이브 연결은 쓰지 않는다 — 송도청 드라이브는 ZAKAR 로그인만으로 쓴다 (driveConnectionCard 보존)
 
-                        // 역할 안내
+                        // 아카이브 안내
                         roleInfoCard
 
                         Spacer(minLength: 20)
@@ -33,6 +36,11 @@ struct ProfileView: View {
                         
                         // 계정 삭제 버튼
                         deleteAccountButton
+
+                        Link("개인정보 처리방침", destination: AppLinks.privacyPolicy)
+                            .font(AppTheme.Typography.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .frame(minHeight: 44)
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 16)
@@ -53,16 +61,7 @@ struct ProfileView: View {
         } message: {
             Text("로그아웃 하시겠습니까?")
         }
-        .alert("계정 삭제", isPresented: $showDeleteAccountAlert) {
-            Button("취소", role: .cancel) {}
-            Button("삭제", role: .destructive) {
-                Task {
-                    await deleteAccount()
-                }
-            }
-        } message: {
-            Text("계정을 삭제하면 모든 데이터가 영구적으로 삭제됩니다.\n이 작업은 취소할 수 없습니다.\n\n정말 삭제하시겠습니까?")
-        }
+        .modifier(AccountDeletion(isPresented: $showDeleteAccountAlert))
     }
 
     // MARK: - 프로필 카드
@@ -225,43 +224,20 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - 역할 안내 카드
+    // MARK: - 아카이브 안내 카드
     private var roleInfoCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("역할 안내", systemImage: "info.circle")
+            Label("아카이브 안내", systemImage: "info.circle")
                 .font(AppTheme.Typography.caption.weight(.semibold))
                 .foregroundStyle(AppTheme.textSecondary)
 
-            VStack(spacing: 8) {
-                roleRow(icon: "person.fill", role: "동역자",
-                        desc: "사진 정리 및 아카이브 열람")
-                roleRow(icon: "newspaper.fill", role: "기자부",
-                        desc: "사진 업로드 및 앨범 관리")
-                roleRow(icon: "shield.fill", role: "관리자",
-                        desc: "전체 관리 및 사용자 승인")
-            }
+            Text("승인된 송도청 사용자는 올리고 볼 수 있습니다.")
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textPrimary)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(GlassCard(cornerRadius: AppTheme.Radius.card))
-    }
-
-    private func roleRow(icon: String, role: String, desc: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(AppTheme.textSecondary)
-                .frame(width: 20)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(role)
-                    .font(AppTheme.Typography.caption.weight(.semibold))
-                    .foregroundStyle(AppTheme.textPrimary)
-                Text(desc)
-                    .font(AppTheme.Typography.badge)
-                    .foregroundStyle(AppTheme.textTertiary)
-            }
-            Spacer(minLength: 0)
-        }
     }
 
     // MARK: - 로그아웃 버튼
@@ -290,7 +266,7 @@ struct ProfileView: View {
             showDeleteAccountAlert = true
         } label: {
             HStack(spacing: 8) {
-                if isDeleting {
+                if auth.isLoading {
                     ProgressView()
                         .tint(AppTheme.textSecondary)
                         .scaleEffect(0.9)
@@ -298,7 +274,7 @@ struct ProfileView: View {
                     Image(systemName: "trash")
                         .font(.system(size: 15, weight: .semibold))
                 }
-                Text(isDeleting ? "삭제 중..." : "계정 삭제")
+                Text(auth.isLoading ? "삭제 중..." : "계정 삭제")
                     .font(AppTheme.Typography.body.weight(.semibold))
             }
             .foregroundStyle(AppTheme.textSecondary)
@@ -309,29 +285,7 @@ struct ProfileView: View {
                     .fill(AppTheme.elevated)
             )
         }
-        .disabled(isDeleting)
-    }
-
-    // MARK: - 계정 삭제 로직
-    private func deleteAccount() async {
-        isDeleting = true
-        defer { isDeleting = false }
-
-        do {
-            // 1. LocalDB 초기화
-            LocalDB.clearAll()
-
-            // 2. Google Drive 연결 해제
-            drive.unlink()
-
-            // 3. Firebase 계정 삭제 (Firestore + Authentication)
-            try await auth.deleteAccount()
-
-            // 성공 시 자동으로 로그인 화면으로 이동 (authState가 .unauthenticated로 변경됨)
-        } catch {
-            // 오류 처리
-            auth.errorMessage = "계정 삭제 실패: \(error.localizedDescription)"
-        }
+        .disabled(auth.isLoading)
     }
 }
 

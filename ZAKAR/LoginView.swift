@@ -10,6 +10,7 @@ struct LoginView: View {
     @State private var confirmPassword = ""
     @State private var selectedDepartment = ""
     @State private var departments: [String] = []
+    @State private var isLoadingDepartments = false
     @State private var appear = false
     @FocusState private var focusField: Field?
 
@@ -76,6 +77,7 @@ struct LoginView: View {
         }
         .preferredColorScheme(.dark)
         .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = false // 올리는 중에 로그아웃해도 화면이 다시 꺼지게 한다
             print("🔵 ZAKAR Log: LoginView.onAppear - LoginView appeared")
             withAnimation(AppTheme.Motion.appear) { appear = true }
         }
@@ -184,16 +186,7 @@ struct LoginView: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .task(id: mode) {
-            if mode == .signUp && departments.isEmpty {
-                departments = await auth.fetchDepartments()
-                // Firestore에서 부서를 가져오지 못한 경우 → 빈 상태 유지 (하드코딩 제거)
-                // Firestore 보안 규칙에서 departments 컬렉션의 공개 읽기를 허용해야 함
-                if !departments.isEmpty {
-                    selectedDepartment = departments[0]
-                }
-            }
-        }
+        .task(id: mode) { if mode == .signUp { await loadDepartments() } }
     }
 
     // MARK: - 부서 피커
@@ -205,15 +198,17 @@ struct LoginView: View {
                 .frame(width: 20)
 
             if departments.isEmpty {
-                // Firestore에서 부서를 불러오지 못한 경우
                 HStack {
-                    ProgressView()
-                        .scaleEffect(0.7)
-                        .tint(AppTheme.textSecondary)
-                    Text("부서 목록 불러오는 중...")
+                    if isLoadingDepartments { ProgressView().scaleEffect(0.7).tint(AppTheme.textSecondary) }
+                    Text(isLoadingDepartments ? "부서 목록 불러오는 중..." : "부서 목록을 불러오지 못했습니다")
                         .font(AppTheme.Typography.body)
-                        .foregroundStyle(AppTheme.textTertiary)
+                        .foregroundStyle(AppTheme.textSecondary)
                     Spacer()
+                    if !isLoadingDepartments {
+                        Button("다시 시도") { Task { await loadDepartments() } }
+                            .font(AppTheme.Typography.body.weight(.semibold))
+                            .foregroundStyle(AppTheme.accent)
+                    }
                 }
             } else {
                 Menu {
@@ -324,7 +319,7 @@ struct LoginView: View {
 
     // MARK: - 하단 안내
     private var footerNote: some View {
-        Group {
+        VStack(spacing: 4) {
             if mode == .signUp {
                 Text("등록 후 관리자 승인이 완료되면\n앱을 사용할 수 있습니다.")
                     .font(AppTheme.Typography.caption)
@@ -335,8 +330,22 @@ struct LoginView: View {
                 Text("ZAKAR는 은혜의 교회 동역자 전용 앱입니다.")
                     .font(AppTheme.Typography.caption)
                     .foregroundStyle(AppTheme.textTertiary)
+                Text("비밀번호를 잊으셨나요? 관리자에게 문의해 주세요.")
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
             }
+            Link("개인정보 처리방침", destination: AppLinks.privacyPolicy)
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textSecondary)
+                .frame(minHeight: 44)
         }
+    }
+
+    private func loadDepartments() async {
+        guard departments.isEmpty, !isLoadingDepartments else { return }
+        isLoadingDepartments = true
+        departments = await auth.fetchDepartments()
+        isLoadingDepartments = false
     }
 
     // MARK: - 유효성

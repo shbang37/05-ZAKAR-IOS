@@ -130,6 +130,13 @@ test('이미 올라간 같은 파일은 다시 올리지 않는다', async () =>
   assert.ok((await (await post('/uploads', photo(e.id, { size: 101 }))).json()).uploadUrl);
 });
 
+test('이름과 크기가 같은 문서는 고친 것일 수 있어 다시 올린다', async () => {
+  const e = await newEvent();
+  drive.add({ id: 'existing-file-2', name: '순서지.pdf', size: '100', parents: [e.id], appProperties: { kind: 'file', department: 'songdo' } });
+  const res = await (await post('/uploads', photo(e.id, { filename: '순서지.pdf', contentType: 'application/pdf' }))).json();
+  assert.ok(res.uploadUrl);
+});
+
 test('잘못된 입력을 거절한다', async () => {
   const e = await newEvent();
   for (const b of [{ name: '', year: 2026 }, { name: '..', year: 2026 }, { name: 'a'.repeat(61), year: 2026 }, { name: '수련회', year: 1999 }, { name: '수련회', year: 2030 }, {}]) {

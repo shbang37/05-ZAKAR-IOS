@@ -19,7 +19,7 @@ struct MacGateView: View {
                 MacLoginView()
             case .pending:
                 notice(icon: "hourglass", title: "승인을 기다리고 있습니다",
-                       text: "관리자가 승인하면 ZAKAR를 쓸 수 있습니다.", canRefresh: true)
+                       text: "관리자가 승인하면 ZAKAR를 쓸 수 있습니다.\n급하면 담당자에게 직접 알려 주세요.", canRefresh: true)
             case .rejected:
                 notice(icon: "person.crop.circle.badge.xmark", title: "승인되지 않은 계정입니다",
                        text: "자세한 내용은 관리자에게 문의해 주세요.", canRefresh: false)
@@ -51,6 +51,8 @@ struct MacGateView: View {
                 Button("로그아웃") { auth.signOut() }.buttonStyle(MacActionButtonStyle(primary: false))
             }
             .padding(.top, 8)
+            Text("계정 삭제는 휴대폰 앱의 내 정보에서 할 수 있습니다.")
+                .font(.caption).foregroundStyle(AppTheme.textSecondary)
         }
     }
 }
@@ -129,8 +131,11 @@ struct MacLoginView: View {
             .font(.callout)
             .foregroundStyle(AppTheme.textSecondary)
 
-            Text(isSigningUp ? "관리자 승인이 끝나면 쓸 수 있습니다." : "iPhone ZAKAR와 같은 계정을 씁니다.")
-                .font(.caption).foregroundStyle(AppTheme.textTertiary)
+            Text(isSigningUp ? "관리자 승인이 끝나면 쓸 수 있습니다."
+                 : "휴대폰 ZAKAR와 같은 계정을 씁니다.\n비밀번호를 잊으셨나요? 관리자에게 문의해 주세요.")
+                .font(.caption).foregroundStyle(AppTheme.textSecondary).multilineTextAlignment(.center)
+            Link("개인정보 처리방침", destination: URL(string: "https://shbang37.github.io/zakar-privacy/")!)
+                .font(.caption)
         }
         .frame(width: 320)
         .onAppear { focus = .email }

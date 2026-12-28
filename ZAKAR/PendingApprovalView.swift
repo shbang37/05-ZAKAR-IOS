@@ -44,7 +44,7 @@ struct PendingApprovalView: View {
                         .font(AppTheme.Typography.title)
                         .foregroundStyle(AppTheme.textPrimary)
 
-                    Text("공동체 관리자의 승인 후 이용하실 수 있습니다.\n담당자에게 문의해 주세요.")
+                    Text("공동체 관리자의 승인 후 이용하실 수 있습니다.\n급하면 담당자에게 직접 알려 주세요.")
                         .font(AppTheme.Typography.body)
                         .foregroundStyle(AppTheme.textSecondary)
                         .multilineTextAlignment(.center)
@@ -87,9 +87,12 @@ struct PendingApprovalView: View {
                         .background(AppTheme.elevated)
                         .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                 }
-                .padding(.bottom, 44)
+                .padding(.bottom, 8)
                 .opacity(appear ? 1 : 0)
                 .animation(AppTheme.Motion.appear.delay(0.55), value: appear)
+
+                DeleteAccountLink()
+                    .padding(.bottom, 24)
             }
         }
         .preferredColorScheme(.dark)
@@ -136,7 +139,7 @@ struct PendingApprovalView: View {
 
     private var waitingSteps: some View {
         VStack(alignment: .leading, spacing: 12) {
-            stepRow(number: "1", text: "관리자에게 알림이 전송되었습니다", done: true)
+            stepRow(number: "1", text: "가입 신청이 접수되었습니다", done: true)
             stepRow(number: "2", text: "관리자 검토 및 승인 중", done: false, isActive: true)
             stepRow(number: "3", text: "승인 완료 시 자동으로 앱이 열립니다", done: false)
         }
@@ -229,9 +232,12 @@ struct RejectedView: View {
                         .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                 }
                 .padding(.horizontal, 28)
-                .padding(.bottom, 44)
+                .padding(.bottom, 8)
                 .opacity(appear ? 1 : 0)
                 .animation(AppTheme.Motion.appear.delay(0.4), value: appear)
+
+                DeleteAccountLink()
+                    .padding(.bottom, 24)
             }
         }
         .preferredColorScheme(.dark)

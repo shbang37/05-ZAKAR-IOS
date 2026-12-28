@@ -1,12 +1,12 @@
 # ZAKAR Mac 배포
 
-## 진행 상황 (2026-12-28 기준)
+## 진행 상황 (2026-12-29 기준)
 
 | 단계 | 상태 |
 |---|---|
 | macOS 앱 구현 (Phase 0~9) | ✅ 완료 |
 | 개발자 본인 Mac 설치 | ✅ `/Applications/ZAKAR Mac.app` (Release 빌드) |
-| 로그인 · 송도청 드라이브 아카이브 | 🔶 구현·빌드·가짜 서버 시험 완료, 실제 로그인·업로드 화면 확인 전 |
+| 로그인 · 송도청 드라이브 아카이브 | 🔶 실제 로그인·행사 목록·사진 보기 확인. 실제 올리기와 저장은 확인 전 |
 | 배포 스크립트 작성 | ✅ `package_mac.sh` (배포용 빌드와 DMG 만들기는 예행연습 완료, Developer ID 서명·공증은 미검증) |
 | **Developer ID Application 인증서** | ❌ **미발급** — 현재 `Apple Development`·`Apple Distribution`만 보유. 외부 배포 불가 |
 | 공증 자격증명(`zakar-notary`) 저장 | ❌ 미설정 |
@@ -30,9 +30,10 @@ bash Tools/MacRelease/package_mac.sh
 결과: `Tools/MacRelease/build/ZAKAR-Mac-<버전>.dmg` — 이 파일 하나만 전달하면 됩니다.
 
 최초 1회 준비 (스크립트가 없으면 알려줍니다):
-1. developer.apple.com → Certificates → **Developer ID Application** 인증서 발급·설치
+1. Xcode → Settings → Accounts → 팀 선택 → Manage Certificates → 왼쪽 아래 + → **Developer ID Application**
+   - 계정 소유자만 만들 수 있다. 만들면 이 Mac의 키체인에 바로 들어간다
    - `Apple Development`·`Apple Distribution` 인증서로는 외부 배포 불가
-2. appleid.apple.com → 로그인 및 보안 → **앱 암호** 생성
+2. account.apple.com → 로그인 및 보안 → **앱 암호** 생성
 3. `xcrun notarytool store-credentials "zakar-notary" --apple-id <애플ID> --team-id 3WZ7DUJB2W`
    - 앱 암호는 명령에 적지 않는다. 실행하면 물어볼 때 입력해야 터미널 기록에 남지 않는다.
 

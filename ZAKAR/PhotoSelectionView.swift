@@ -224,7 +224,7 @@ struct PhotoSelectionView: View {
                         // 선택 정보
                         selectionInfoCard
                         
-                        // 이벤트명 입력
+                        // 행사 이름 입력
                         eventNameInputCard
                         
                         // 업로드 경로 미리보기
@@ -284,16 +284,19 @@ struct PhotoSelectionView: View {
                 Image(systemName: "pencil")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(AppTheme.accent)
-                Text("이벤트명")
+                Text("행사 이름")
                     .font(AppTheme.Typography.body.weight(.bold))
                     .foregroundStyle(AppTheme.textPrimary)
             }
             
-            Text("업로드할 폴더의 이벤트명을 입력하세요")
+            Text("업로드할 폴더의 행사 이름을 입력하세요")
                 .font(AppTheme.Typography.caption)
                 .foregroundStyle(AppTheme.textSecondary)
             
             TextField("예: 주일예배, 수련회, 크리스마스", text: $eventName)
+                .onChange(of: eventName) { _, name in
+                    if name.count > ChurchArchive.maxEventName { eventName = String(name.prefix(ChurchArchive.maxEventName)) }
+                }
                 .font(AppTheme.Typography.body)
                 .foregroundStyle(AppTheme.textPrimary)
                 .tint(AppTheme.accent)
@@ -328,6 +331,10 @@ struct PhotoSelectionView: View {
                 pathRow(label: "폴더", value: folderPath)
                 pathRow(label: "파일 예시", value: sampleFileName)
             }
+            Text(ChurchArchive.sharingNotice)
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
         .background(GlassCard(cornerRadius: AppTheme.Radius.card))

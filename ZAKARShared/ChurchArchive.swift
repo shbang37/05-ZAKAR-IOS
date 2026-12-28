@@ -45,9 +45,17 @@ final class ChurchArchive: ObservableObject {
     var hasFailures: Bool { queue.contains { if case .failed = $0.status { true } else { false } } }
 
     /// 행사 연도는 올리는 날이 아니라 가장 먼저 찍은 사진의 연도를 쓴다.
+    /// 시계가 초기화된 카메라의 날짜(2000년 이전)는 믿지 않는다.
     static func eventYear(for assets: some Sequence<PHAsset>) -> Int {
-        Calendar(identifier: .gregorian).component(.year, from: assets.compactMap(\.creationDate).min() ?? Date())
+        let calendar = Calendar(identifier: .gregorian)
+        return assets.compactMap(\.creationDate).map { calendar.component(.year, from: $0) }.filter { $0 > 2000 }.min()
+            ?? calendar.component(.year, from: Date())
     }
+
+    /// 서버가 받는 행사 이름의 최대 글자 수
+    static let maxEventName = 60
+    /// 올리기 전 화면에 늘 보여 준다 (모든 플랫폼이 같은 문장).
+    static let sharingNotice = "송도청 사용자 모두가 볼 수 있습니다. 앱에서는 지울 수 없으니, 잘못 올렸으면 관리자에게 알려 주세요."
 
     static func folderPreview(eventName: String, year: Int) -> String {
         "송도청 드라이브 / ZAKAR 사진 / \(String(year)) / \(eventName.isEmpty ? "행사 이름" : eventName)"

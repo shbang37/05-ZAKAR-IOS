@@ -78,7 +78,13 @@ jobs:
           [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
           New-Item -ItemType Directory -Force shots | Out-Null
           $image.Save("$PWD\shots\windows.png")
+          Add-Type 'using System; using System.Runtime.InteropServices; public struct R { public int L, T, Rt, B; } public class W { [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); }'
+          $r = New-Object R
+          [W]::GetWindowRect($app.MainWindowHandle, [ref]$r) | Out-Null
+          $a = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+          "창: $($r.L),$($r.T)~$($r.Rt),$($r.B) / 쓸 수 있는 화면: $a"
           Stop-Process $app
+          if ($r.Rt -le $r.L -or $r.L -lt $a.Left -or $r.T -lt $a.Top -or $r.Rt -gt $a.Right -or $r.B -gt $a.Bottom) { throw '창이 화면 밖으로 나갑니다' }
           $un = Start-Process "$env:LOCALAPPDATA\Programs\ZAKAR\unins000.exe" -ArgumentList '/VERYSILENT' -Wait -PassThru
           Start-Sleep 3
           if (Test-Path $exe) { throw '제거 뒤에도 앱이 남아 있습니다' }

@@ -64,7 +64,9 @@ func save(_ path: String, _ size: Int, _ shape: Shape, art: CGFloat = 0.78) {
 
 save("ZAKAR/Assets.xcassets/AppIcon.appiconset/ZAKAR XCODE.png", 1024, .square)
 save("ZAKAR/Assets.xcassets/AppLogo.imageset/ZAKAR XCODE.png", 512, .square)
-for n in [16, 32, 64, 128, 256, 512, 1024] { save("ZAKARMac/Assets.xcassets/AppIcon.appiconset/icon_\(n).png", n, .macOS) }
+for app in ["ZAKARMac", "ZAKARAdmin"] {
+    for n in [16, 32, 64, 128, 256, 512, 1024] { save("\(app)/Assets.xcassets/AppIcon.appiconset/icon_\(n).png", n, .macOS) }
+}
 save("Windows/assets/icon.png", 256, .square)
 
 // Windows .ico: 크기별 PNG를 묶은 파일

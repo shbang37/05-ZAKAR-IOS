@@ -24,6 +24,7 @@ final class AuthService: ObservableObject {
     @Published var currentUser: UserRecord?
     @Published var isLoading: Bool = false
     @Published var errorMessage: String?
+    fileprivate var isSigningUp = false
 
     enum AuthState: Equatable {
         case loading            // 앱 시작 시 상태 확인 중
@@ -129,13 +130,14 @@ final class AuthService: ObservableObject {
     }
 
     // MARK: - 계정 삭제
-    func deleteAccount() async throws {
+    /// 비밀번호를 먼저 확인한다. 확인 없이 지우면 회원 정보만 지워지고 로그인 계정이 남을 수 있다.
+    func deleteAccount(password: String) async throws {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
 
         #if canImport(FirebaseAuth)
-        try await deleteAccountFirebase()
+        try await deleteAccountFirebase(password: password)
         #else
         throw NSError(domain: "AuthService", code: -1, userInfo: [NSLocalizedDescriptionKey: "Firebase 패키지를 먼저 추가해주세요."])
         #endif
@@ -187,6 +189,7 @@ extension AuthService {
                     self.currentUser = nil
                     return
                 }
+                guard !self.isSigningUp, Auth.auth().currentUser?.uid == firebaseUser.uid else { return }  // 신청 정보를 아직 저장하는 중
                 print("🟢 ZAKAR Log: Firebase user found - fetching user record")
                 await self.fetchAndApplyUserRecord(uid: firebaseUser.uid)
             }
@@ -194,39 +197,40 @@ extension AuthService {
     }
 
     func signUpFirebase(email: String, password: String, name: String, department: String) async {
+        isSigningUp = true
+        defer { isSigningUp = false }
         do {
-            let result = try await Auth.auth().createUser(withEmail: email, password: password)
-            let uid = result.user.uid
+            let user: User
+            var isNewAccount = true
+            do {
+                user = try await Auth.auth().createUser(withEmail: email, password: password).user
+            } catch let error as NSError where error.code == AuthErrorCode.emailAlreadyInUse.rawValue {
+                // 신청 정보 없이 로그인 계정만 남은 사람은 같은 비밀번호로 신청을 마저 끝낼 수 있다.
+                guard let existing = try? await Auth.auth().signIn(withEmail: email, password: password).user else { throw error }
+                guard let doc = try? await db.collection("users").document(existing.uid).getDocument(), !doc.exists else {
+                    signOutFirebase()
+                    throw error
+                }
+                user = existing
+                isNewAccount = false
+            }
 
             // Firestore에 사용자 문서 생성 (status: pending)
-            let record = UserRecord(
-                id: uid,
-                email: email,
-                name: name,
-                department: department,
-                role: .member,
-                status: .pending,
-                requestedAt: Date(),
-                approvedAt: nil
-            )
-            try await db.collection("users").document(uid).setData(record.firestoreData)
+            let record = UserRecord(id: user.uid, email: email, name: name, department: department,
+                                    role: .member, status: .pending, requestedAt: Date(), approvedAt: nil)
+            do {
+                try await db.collection("users").document(user.uid).setData(record.firestoreData)
+            } catch {
+                // 신청 정보 없이 계정만 남지 않게 되돌린다.
+                if isNewAccount { try? await user.delete() }
+                signOutFirebase()
+                errorMessage = "가입 신청을 저장하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요."
+                return
+            }
             currentUser = record
             authState = .pendingApproval
-
         } catch {
-            let nsError = error as NSError
-            print("🔴 SignUp Error: domain=\(nsError.domain) code=\(nsError.code)")
-            print("🔴 userInfo=\(nsError.userInfo)")
-            // Firebase 내부 오류의 실제 원인 추출
-            if let detail = nsError.userInfo["FIRAuthErrorUserInfoDeserializedResponseKey"] as? [String: Any] {
-                print("🔴 Firebase detail: \(detail)")
-                errorMessage = detail["message"] as? String ?? authErrorMessage(error)
-            } else if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError {
-                print("🔴 Underlying: \(underlying.domain) \(underlying.code) \(underlying.userInfo)")
-                errorMessage = underlying.localizedDescription
-            } else {
-                errorMessage = "[\(nsError.code)] \(nsError.localizedDescription)"
-            }
+            errorMessage = authErrorMessage(error)
         }
     }
 
@@ -245,18 +249,28 @@ extension AuthService {
         authState = .unauthenticated
     }
 
-    func deleteAccountFirebase() async throws {
-        guard let user = Auth.auth().currentUser else {
+    func deleteAccountFirebase(password: String) async throws {
+        guard let user = Auth.auth().currentUser, let email = user.email else {
             throw NSError(domain: "AuthService", code: -1, userInfo: [NSLocalizedDescriptionKey: "로그인된 사용자가 없습니다."])
         }
 
         let uid = user.uid
+        do {
+            try await user.reauthenticate(with: EmailAuthProvider.credential(withEmail: email, password: password))
+        } catch let error as NSError where [AuthErrorCode.wrongPassword.rawValue, AuthErrorCode.invalidCredential.rawValue].contains(error.code) {
+            throw NSError(domain: "AuthService", code: error.code, userInfo: [NSLocalizedDescriptionKey: "비밀번호가 올바르지 않습니다."])
+        } catch {
+            throw NSError(domain: "AuthService", code: -1, userInfo: [NSLocalizedDescriptionKey: authErrorMessage(error)])
+        }
 
-        // 1. Firestore 사용자 문서 삭제
-        try await db.collection("users").document(uid).delete()
-
-        // 2. Firebase Authentication 계정 삭제
-        try await user.delete()
+        do {
+            // 1. Firestore 사용자 문서 삭제  2. Firebase Authentication 계정 삭제 (다시 눌러도 이어서 지워진다)
+            try await db.collection("users").document(uid).delete()
+            try await user.delete()
+        } catch {
+            throw NSError(domain: "AuthService", code: -1, userInfo: [
+                NSLocalizedDescriptionKey: "계정이 아직 다 지워지지 않았습니다. 인터넷 연결을 확인하고 다시 시도해 주세요."])
+        }
 
         // 3. 로컬 상태 초기화
         currentUser = nil
@@ -268,9 +282,11 @@ extension AuthService {
         print("🟢 ZAKAR Log: fetchAndApplyUserRecord for uid: \(uid)")
         do {
             let doc = try await db.collection("users").document(uid).getDocument()
+            guard Auth.auth().currentUser?.uid == uid else { return }  // 그사이 로그아웃했다
             guard let data = doc.data(), let record = UserRecord(firestoreData: data, id: uid) else {
                 print("🔴 ZAKAR Log: User document not found or invalid - setting unauthenticated")
-                authState = .unauthenticated
+                signOutFirebase()
+                errorMessage = "가입 신청 정보가 없습니다. '동역자 등록'에서 같은 이메일과 비밀번호로 다시 신청해 주세요."
                 return
             }
             currentUser = record
@@ -281,7 +297,9 @@ extension AuthService {
             case .rejected: authState = .rejected
             }
         } catch {
+            guard Auth.auth().currentUser?.uid == uid else { return }
             print("🔴 ZAKAR Log: Error fetching user record: \(error.localizedDescription)")
+            errorMessage = "회원 정보를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요."
             authState = .unauthenticated
         }
     }
@@ -291,7 +309,7 @@ extension AuthService {
     func listenForApprovalChangeFirebase(uid: String) {
         db.collection("users").document(uid).addSnapshotListener { [weak self] snapshot, _ in
             Task { @MainActor in
-                guard let self, let data = snapshot?.data(),
+                guard let self, Auth.auth().currentUser?.uid == uid, let data = snapshot?.data(),
                       let record = UserRecord(firestoreData: data, id: uid) else { return }
                 self.currentUser = record
                 switch record.status {
@@ -305,26 +323,16 @@ extension AuthService {
 
     private func authErrorMessage(_ error: Error) -> String {
         let nsError = error as NSError
-        // 디버그용 상세 로그 출력
         print("🔴 AuthError domain=\(nsError.domain) code=\(nsError.code)")
-        print("🔴 userInfo=\(nsError.userInfo)")
-        if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError {
-            print("🔴 underlying=\(underlying.domain) code=\(underlying.code) \(underlying.userInfo)")
-        }
-
-        switch nsError.code {
-        case 17007: return "이미 사용 중인 이메일입니다."
-        case 17008: return "올바른 이메일 형식이 아닙니다."
-        case 17026: return "비밀번호는 6자 이상이어야 합니다."
-        case 17009: return "비밀번호가 올바르지 않습니다."
-        case 17011: return "등록되지 않은 이메일입니다."
-        default:
-            // Firebase 내부 오류 시 userInfo의 상세 메시지 표시
-            if let detail = nsError.userInfo["FIRAuthErrorUserInfoDeserializedResponseKey"] as? [String: Any],
-               let message = detail["message"] as? String {
-                return message
-            }
-            return nsError.localizedDescription
+        switch AuthErrorCode(rawValue: nsError.code) {
+        case .emailAlreadyInUse: return "이미 등록된 이메일입니다. 로그인해 주세요."
+        case .invalidEmail: return "올바른 이메일 형식이 아닙니다."
+        case .weakPassword: return "비밀번호는 6자 이상이어야 합니다."
+        case .wrongPassword, .userNotFound, .invalidCredential: return "이메일이나 비밀번호가 올바르지 않습니다."
+        case .networkError: return "인터넷 연결을 확인해 주세요."
+        case .tooManyRequests: return "여러 번 실패해 잠시 막혔습니다. 조금 뒤에 다시 시도해 주세요."
+        case .userDisabled: return "사용이 중지된 계정입니다. 관리자에게 문의해 주세요."
+        default: return "로그인 서버에서 오류가 났습니다. 잠시 후 다시 시도해 주세요. (\(nsError.code))"
         }
     }
 }

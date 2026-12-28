@@ -230,29 +230,31 @@ final class AdminUserListVM: ObservableObject {
             return
         }
 
-        // Firestore REST API: users 컬렉션 전체 조회
-        let urlStr = "https://firestore.googleapis.com/v1/projects/\(pid)/databases/(default)/documents/users"
-        guard let url = URL(string: urlStr) else { return }
-
-        var req = URLRequest(url: url)
-        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-
+        // Firestore REST API: 한 번에 다 오지 않으므로 끝까지 이어서 읽는다.
         do {
-            let (data, _) = try await URLSession.shared.data(for: req)
-            guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let documents = json["documents"] as? [[String: Any]] else {
-                // 문서가 없는 경우 (빈 컬렉션)
-                users = []
-                return
-            }
+            var loaded: [UserRecord] = []
+            var pageToken: String?
+            repeat {
+                var components = URLComponents(string: "https://firestore.googleapis.com/v1/projects/\(pid)/databases/(default)/documents/users")!
+                components.queryItems = [URLQueryItem(name: "pageSize", value: "300")]
+                    + (pageToken.map { [URLQueryItem(name: "pageToken", value: $0)] } ?? [])
+                var req = URLRequest(url: components.url!)
+                req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
-            users = documents.compactMap { doc -> UserRecord? in
-                guard let name = doc["name"] as? String,
-                      let fields = doc["fields"] as? [String: Any] else { return nil }
-                // document name의 마지막 경로 세그먼트가 uid
-                let uid = name.components(separatedBy: "/").last ?? ""
-                return UserRecord(firestoreFields: fields, id: uid)
-            }
+                let (data, response) = try await URLSession.shared.data(for: req)
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                guard status == 200, let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                    errorMessage = "사용자 목록을 불러올 수 없습니다. 다시 로그인해 주세요. (\(status))"
+                    return
+                }
+                loaded += (json["documents"] as? [[String: Any]] ?? []).compactMap { doc in
+                    guard let name = doc["name"] as? String, let fields = doc["fields"] as? [String: Any] else { return nil }
+                    // document name의 마지막 경로 세그먼트가 uid
+                    return UserRecord(firestoreFields: fields, id: name.components(separatedBy: "/").last ?? "")
+                }
+                pageToken = json["nextPageToken"] as? String
+            } while pageToken != nil
+            users = loaded
             // requestedAt 기준 내림차순 정렬
             users.sort { $0.requestedAt > $1.requestedAt }
 

@@ -415,9 +415,9 @@ struct OnboardingGesturePage: View {
 
             Spacer().frame(height: 24)
 
-            // 제스처 가이드 4개 — 정리 화면과 같은 의미 색 (위=삭제, 아래=즐겨찾기 골드, 좌우=이동)
+            // 제스처 가이드 4개 — 정리 화면과 같은 의미 색 (위=휴지통, 아래=즐겨찾기 골드, 좌우=이동)
             HStack(spacing: 0) {
-                gestureGuide(icon: "arrow.up", label: "삭제", color: AppTheme.destructive)
+                gestureGuide(icon: "arrow.up", label: "휴지통", color: AppTheme.destructive)
                 gestureGuide(icon: "arrow.down", label: "즐겨찾기", color: AppTheme.accent)
                 gestureGuide(icon: "arrow.left", label: "다음", color: AppTheme.textSecondary)
                 gestureGuide(icon: "arrow.right", label: "이전", color: AppTheme.textSecondary)
@@ -638,7 +638,7 @@ struct OnboardingArchivePage: View {
                         Text("교회 드라이브")
                             .font(AppTheme.Typography.body.weight(.bold))
                             .foregroundStyle(AppTheme.textPrimary)
-                        Text(uploadPhase == 0 ? "연결 대기 중..." : "192.168.1.100 · 연결됨")
+                        Text(uploadPhase == 0 ? "연결 대기 중..." : "송도청 구글 드라이브 · 연결됨")
                             .font(AppTheme.Typography.badge)
                             .foregroundStyle(uploadPhase > 0 ? AppTheme.accent : AppTheme.textTertiary)
                     }
@@ -869,7 +869,7 @@ struct OnboardingPermissionPage: View {
             Spacer()
 
             // 하단 안내
-            Text("사진 권한은 유사 사진 분석과 정리에만 사용됩니다.\n언제든 설정에서 변경할 수 있습니다.")
+            Text("사진은 정리할 때와 직접 골라 올릴 때만 사용합니다.\n언제든 설정에서 변경할 수 있습니다.")
                 .font(AppTheme.Typography.badge)
                 .foregroundStyle(AppTheme.textTertiary)
                 .multilineTextAlignment(.center)

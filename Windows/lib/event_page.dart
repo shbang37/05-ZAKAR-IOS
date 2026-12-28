@@ -77,12 +77,15 @@ class _EventPageState extends State<EventPage> {
     var saved = 0;
     setState(() => _saving = '목록 확인 중…');
     try {
-      final targets = _files.where((f) => ids.isEmpty || ids.contains(f.id)).toList();
-      // 아직 화면에 안 불러온 뒤쪽 자료까지 모두 받는다.
-      for (var next = ids.isEmpty ? _next : null; next != null;) {
-        final (files, following) = await widget.client.files(widget.event.id, pageToken: next);
-        targets.addAll(files);
-        next = following;
+      final targets = _files.where((f) => ids.contains(f.id)).toList();
+      if (ids.isEmpty) {
+        // 화면 목록은 뒤쪽을 불러오다 실패했을 수 있어 처음부터 다시 읽는다.
+        String? next;
+        do {
+          final (files, following) = await widget.client.files(widget.event.id, pageToken: next);
+          targets.addAll(files);
+          next = following;
+        } while (next != null);
       }
       for (final (index, file) in targets.indexed) {
         if (_cancel) return;

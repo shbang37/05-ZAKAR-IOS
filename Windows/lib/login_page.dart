@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'auth.dart';
 import 'theme.dart';
@@ -110,8 +111,12 @@ class _LoginPageState extends State<LoginPage> {
                   child: Text(_signingUp ? '이미 계정이 있습니다 — 로그인' : '처음이신가요? — 동역자 등록'),
                 ),
                 Text(
-                  _signingUp ? '관리자 승인이 끝나면 쓸 수 있습니다.' : 'iPhone ZAKAR와 같은 계정을 씁니다.',
+                  _signingUp ? '관리자 승인이 끝나면 쓸 수 있습니다.' : '휴대폰 ZAKAR와 같은 계정을 씁니다.\n비밀번호를 잊으셨나요? 관리자에게 문의해 주세요.',
                   style: text.bodySmall, textAlign: TextAlign.center,
+                ),
+                TextButton(
+                  onPressed: () => launchUrl(Uri.parse('https://shbang37.github.io/zakar-privacy/')),
+                  child: const Text('개인정보 처리방침'),
                 ),
               ],
             ),
@@ -164,7 +169,7 @@ class PendingPage extends StatelessWidget {
             const SizedBox(height: 16),
             Text(rejected ? '승인되지 않은 계정입니다' : '승인을 기다리고 있습니다', style: text.titleLarge),
             const SizedBox(height: 6),
-            Text(rejected ? '자세한 내용은 관리자에게 문의해 주세요.' : '관리자가 승인하면 ZAKAR를 쓸 수 있습니다.', style: text.bodySmall),
+            Text(rejected ? '자세한 내용은 관리자에게 문의해 주세요.' : '관리자가 승인하면 ZAKAR를 쓸 수 있습니다. 급하면 담당자에게 직접 알려 주세요.', style: text.bodySmall),
             Text(auth.user?.email ?? '', style: text.bodySmall),
             const SizedBox(height: 20),
             Row(
@@ -175,6 +180,8 @@ class PendingPage extends StatelessWidget {
                 OutlinedButton(onPressed: auth.signOut, child: const Text('로그아웃')),
               ],
             ),
+            const SizedBox(height: 12),
+            Text('계정 삭제는 휴대폰 앱의 내 정보에서 할 수 있습니다.', style: text.bodySmall),
           ],
         ),
       ),

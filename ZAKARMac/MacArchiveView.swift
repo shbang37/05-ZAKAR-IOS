@@ -141,7 +141,7 @@ struct MacArchiveView: View {
                         Button("다시 시도") { Task { await archive.retryFailed() } }.buttonStyle(MacActionButtonStyle())
                     }
                     if archive.doneCount > 0 {
-                        Button("완료 항목 정리") { archive.clearCompleted() }.buttonStyle(MacActionButtonStyle(primary: false))
+                        Button("완료 목록 지우기") { archive.clearCompleted() }.buttonStyle(MacActionButtonStyle(primary: false))
                     }
                 }
             }
@@ -329,14 +329,15 @@ private struct MacEventFilesView: View {
         if let ids {
             targets = files.filter { ids.contains($0.id) }
         } else {
-            // 아직 화면에 안 불러온 뒤쪽 자료까지 모두 받는다.
+            // 화면 목록은 뒤쪽을 불러오다 실패했을 수 있어 처음부터 다시 읽는다.
             do {
-                var next = nextPageToken
-                while let token = next {
-                    let page = try await client.files(eventID: event.id, pageToken: token)
+                targets = []
+                var next: String?
+                repeat {
+                    let page = try await client.files(eventID: event.id, pageToken: next)
                     targets += page.files
                     next = page.nextPageToken
-                }
+                } while next != nil
             } catch {
                 errorMessage = error.localizedDescription
                 return

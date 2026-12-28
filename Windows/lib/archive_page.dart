@@ -190,7 +190,7 @@ class _ArchivePageState extends State<ArchivePage> {
               spacing: 10,
               children: [
                 if (failures.isNotEmpty) FilledButton(onPressed: _archive.retryFailed, child: const Text('다시 시도')),
-                if (_archive.doneCount > 0) OutlinedButton(onPressed: _archive.clearCompleted, child: const Text('완료 항목 정리')),
+                if (_archive.doneCount > 0) OutlinedButton(onPressed: _archive.clearCompleted, child: const Text('완료 목록 지우기')),
               ],
             ),
         ],

@@ -7,7 +7,7 @@ import FirebaseAuth
 // MARK: - 아카이브 탭 (송도청 드라이브)
 // AWS·개인 구글 드라이브 화면은 ArchiveView.swift에 남겨 두었고 탭에서만 뺐다.
 struct ChurchArchiveView: View {
-    @StateObject private var archive = ChurchArchive(client: ChurchDriveClient(token: Self.idToken))
+    @StateObject private var archive = ChurchArchive(client: ChurchDriveClient(token: Self.tokenForCurrentUser()))
     @EnvironmentObject private var googleDrive: GoogleDriveService
     @EnvironmentObject private var photoManager: PhotoManager
     @EnvironmentObject private var auth: AuthService
@@ -84,11 +84,18 @@ struct ChurchArchiveView: View {
         }
     }
 
-    @Sendable private static func idToken() async throws -> String {
+    /// 업로드를 시작한 사람이 아직 로그인해 있을 때만 토큰을 준다.
+    /// 계정을 바꾸면 401로 목록이 멈춰, 앞사람의 파일이 다음 사람 이름으로 올라가지 않는다.
+    private static func tokenForCurrentUser() -> @Sendable () async throws -> String {
         #if canImport(FirebaseAuth)
-        if let user = Auth.auth().currentUser { return try await user.getIDToken() }
+        let uid = Auth.auth().currentUser?.uid
+        return {
+            if let user = Auth.auth().currentUser, user.uid == uid { return try await user.getIDToken() }
+            throw ChurchDriveError(status: 401, message: "로그인이 필요합니다.")
+        }
+        #else
+        return { throw ChurchDriveError(status: 401, message: "로그인이 필요합니다.") }
         #endif
-        throw ChurchDriveError(status: 401, message: "로그인이 필요합니다.")
     }
 
     // MARK: - 올리기
@@ -120,7 +127,7 @@ struct ChurchArchiveView: View {
     private var queueCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                cardTitle(archive.isUploading ? "올리는 중" : "업로드 결과", icon: "tray.and.arrow.up.fill")
+                cardTitle(archive.isUploading ? "올리는 중" : archive.hasFailures ? "올리지 못한 항목이 있습니다" : "모두 올렸습니다", icon: "tray.and.arrow.up.fill")
                 Spacer()
                 Text("\(archive.doneCount) / \(archive.queue.count)")
                     .font(AppTheme.Typography.caption.monospacedDigit())
@@ -140,7 +147,7 @@ struct ChurchArchiveView: View {
                         actionButton("다시 시도", primary: true) { Task { await archive.retryFailed() } }
                     }
                     if archive.doneCount > 0 {
-                        actionButton("완료 항목 정리", primary: false) { archive.clearCompleted() }
+                        actionButton("완료 목록 지우기", primary: false) { archive.clearCompleted() }
                     }
                 }
             }
@@ -224,7 +231,7 @@ struct ChurchArchiveView: View {
             Text("송도청 전용 아카이브입니다")
                 .font(AppTheme.Typography.headline.weight(.bold))
                 .foregroundStyle(AppTheme.textPrimary)
-            Text("부서가 송도청인 승인된 사용자만 올리고 볼 수 있습니다.")
+            Text("부서가 송도청인 승인된 사용자만 올리고 볼 수 있습니다.\n부서가 잘못되었으면 관리자에게 알려 주세요.")
                 .font(AppTheme.Typography.caption)
                 .foregroundStyle(AppTheme.textSecondary)
                 .multilineTextAlignment(.center)
