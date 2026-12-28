@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<polygon fill="#4C4199" points="43.25,38.31 50,16 56.75,38.31 79.44,33 63.5,50 79.44,67 56.75,61.69 50,84 43.25,61.69 20.56,67 36.5,50 20.56,33"/>
+<polygon fill="#EFEBFF" points="43.25,38.31 50,16 48,48"/>
+<polygon fill="#4C4199" points="50,16 56.75,38.31 48,48"/>
+<polygon fill="#EFEBFF" points="56.75,38.31 79.44,33 48,48"/>
+<polygon fill="#2E2766" points="79.44,33 63.5,50 48,48"/>
+<polygon fill="#A398EA" points="63.5,50 79.44,67 48,48"/>
+<polygon fill="#2E2766" points="79.44,67 56.75,61.69 48,48"/>
+<polygon fill="#2E2766" points="56.75,61.69 50,84 48,48"/>
+<polygon fill="#A398EA" points="50,84 43.25,61.69 48,48"/>
+<polygon fill="#2E2766" points="43.25,61.69 20.56,67 48,48"/>
+<polygon fill="#EFEBFF" points="20.56,67 36.5,50 48,48"/>
+<polygon fill="#7366CC" points="36.5,50 20.56,33 48,48"/>
+<polygon fill="#CFC7F8" points="20.56,33 43.25,38.31 48,48"/>
+<polygon fill="#4C4199" points="50,1.8 53.47,7.4 50,13 46.53,7.4"/>
+<polygon fill="#A398EA" points="50,13 46.53,7.4 49.5,6.8"/>
+<polygon fill="#EFEBFF" points="46.53,7.4 50,1.8 49.5,6.8"/>
+<polygon fill="#A398EA" points="50,1.8 53.47,7.4 49.5,6.8"/>
+<polygon fill="#4C4199" points="53.47,7.4 50,13 49.5,6.8"/>
+<polygon fill="#4C4199" points="84,26.17 86.6,30.37 84,34.57 81.39,30.37"/>
+<polygon fill="#A398EA" points="84,34.57 81.39,30.37 83.5,29.77"/>
+<polygon fill="#EFEBFF" points="81.39,30.37 84,26.17 83.5,29.77"/>
+<polygon fill="#A398EA" points="84,26.17 86.6,30.37 83.5,29.77"/>
+<polygon fill="#4C4199" points="86.6,30.37 84,34.57 83.5,29.77"/>
+<polygon fill="#4C4199" points="84.65,64.4 88.12,70 84.65,75.6 81.17,70"/>
+<polygon fill="#A398EA" points="84.65,75.6 81.17,70 84.15,69.4"/>
+<polygon fill="#EFEBFF" points="81.17,70 84.65,64.4 84.15,69.4"/>
+<polygon fill="#A398EA" points="84.65,64.4 88.12,70 84.15,69.4"/>
+<polygon fill="#4C4199" points="88.12,70 84.65,75.6 84.15,69.4"/>
+<polygon fill="#4C4199" points="50,87 52.6,91.2 50,95.4 47.4,91.2"/>
+<polygon fill="#A398EA" points="50,95.4 47.4,91.2 49.5,90.6"/>
+<polygon fill="#EFEBFF" points="47.4,91.2 50,87 49.5,90.6"/>
+<polygon fill="#A398EA" points="50,87 52.6,91.2 49.5,90.6"/>
+<polygon fill="#4C4199" points="52.6,91.2 50,95.4 49.5,90.6"/>
+<polygon fill="#4C4199" points="15.35,64.4 18.83,70 15.35,75.6 11.88,70"/>
+<polygon fill="#A398EA" points="15.35,75.6 11.88,70 14.85,69.4"/>
+<polygon fill="#EFEBFF" points="11.88,70 15.35,64.4 14.85,69.4"/>
+<polygon fill="#A398EA" points="15.35,64.4 18.83,70 14.85,69.4"/>
+<polygon fill="#4C4199" points="18.83,70 15.35,75.6 14.85,69.4"/>
+<polygon fill="#4C4199" points="16,26.17 18.61,30.37 16,34.57 13.4,30.37"/>
+<polygon fill="#A398EA" points="16,34.57 13.4,30.37 15.5,29.77"/>
+<polygon fill="#EFEBFF" points="13.4,30.37 16,26.17 15.5,29.77"/>
+<polygon fill="#A398EA" points="16,26.17 18.61,30.37 15.5,29.77"/>
+<polygon fill="#4C4199" points="18.61,30.37 16,34.57 15.5,29.77"/>
+</svg>
