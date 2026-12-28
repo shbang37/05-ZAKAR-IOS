@@ -36,6 +36,13 @@
 			);
 			target = 70EA55FA2F39DC1B005866CB /* ZAKAR */;
 		};
+		D1AC0000000000000000A00B /* Exceptions for "ZAKAR" folder in "ZAKAR Mac" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				"GoogleService-Info.plist",
+			);
+			target = D1AC0000000000000000A003 /* ZAKAR Mac */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -59,6 +66,7 @@
 			exceptions = (
 				70B66E932F42151300561FF1 /* Exceptions for "ZAKAR" folder in "ZAKAR" target */,
 				7073667B2F4340FB00AED26A /* Exceptions for "ZAKAR" folder in "ZAKARAdmin" target */,
+				D1AC0000000000000000A00B /* Exceptions for "ZAKAR" folder in "ZAKAR Mac" target */,
 			);
 			path = ZAKAR;
 			sourceTree = "<group>";

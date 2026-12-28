@@ -12,6 +12,8 @@ enum MacDestination: Hashable {
     case favorites
     case album(id: String)
     case trash
+    /// 송도청 드라이브 아카이브
+    case archive
 }
 
 /// 아직 구현되지 않은 화면의 자리표시 (후속 Phase에서 교체)

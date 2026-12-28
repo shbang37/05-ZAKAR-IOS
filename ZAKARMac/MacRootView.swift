@@ -11,6 +11,7 @@ import AppKit
 struct MacRootView: View {
     @EnvironmentObject var photoManager: PhotoManager
     @EnvironmentObject var appState: MacAppState
+    @EnvironmentObject private var auth: MacAuthService
     @StateObject private var flyController = FlyToTrashController()
     @State private var authStatus: PHAuthorizationStatus =
         PHPhotoLibrary.authorizationStatus(for: .readWrite)
@@ -53,6 +54,15 @@ struct MacRootView: View {
         .sheet(isPresented: $appState.showNewAlbum) {
             NewAlbumSheet().environmentObject(photoManager)
         }
+        .sheet(item: $appState.archiveRequest) { request in
+            ArchiveUploadSheet(request: request).environmentObject(auth.archive).environmentObject(appState)
+        }
+        .confirmationDialog("로그아웃할까요?", isPresented: $appState.confirmSignOut) {
+            Button("로그아웃", role: .destructive) { auth.signOut() }
+            Button("취소", role: .cancel) {}
+        } message: {
+            Text(auth.archive.isUploading ? "지금 올리는 파일까지만 올라가고 나머지는 멈춥니다." : "다시 쓰려면 로그인해야 합니다.")
+        }
         .overlay(alignment: .bottom) {
             if let toast = appState.toast {
                 Text(toast)
@@ -80,7 +90,9 @@ struct MacRootView: View {
 
     @ViewBuilder
     private var detail: some View {
-        if authStatus == .denied || authStatus == .restricted {
+        if appState.selection == .archive {
+            MacArchiveView()   // 파일 올리기와 보기는 사진 접근 권한이 없어도 된다
+        } else if authStatus == .denied || authStatus == .restricted {
             MacPlaceholderView(systemImage: "lock.shield",
                                title: "사진 접근이 필요합니다",
                                subtitle: "시스템 설정 → 개인정보 보호 및 보안 → 사진에서 ZAKAR Mac을 허용해 주세요.")
@@ -106,6 +118,8 @@ struct MacRootView: View {
                 }
             case .trash:
                 TrashView()
+            case .archive:
+                MacArchiveView()
             }
         }
     }

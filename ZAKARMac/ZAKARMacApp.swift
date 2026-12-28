@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 // ============================================================
 // ZAKAR Mac — 사진 정리 데스크탑 앱
@@ -10,6 +11,8 @@ import SwiftUI
 struct ZAKARMacApp: App {
     @StateObject private var photoManager = PhotoManager()
     @StateObject private var appState = MacAppState()
+    @StateObject private var auth = MacAuthService()
+    @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var appDelegate
 
     init() {
         // 콘솔 리다이렉트 시 print가 블록 버퍼링되지 않도록 (디버깅 로그 즉시 노출)
@@ -18,8 +21,10 @@ struct ZAKARMacApp: App {
 
     var body: some Scene {
         WindowGroup {
-            MacRootView()
+            MacGateView()
+                .environmentObject(auth)
                 .environmentObject(photoManager)
+                .onAppear { appDelegate.isUploading = { auth.archive.isUploading } }
                 .environmentObject(appState)
                 .frame(minWidth: 1040, idealWidth: 1280,
                        minHeight: 680, idealHeight: 840)
@@ -31,7 +36,22 @@ struct ZAKARMacApp: App {
         .windowToolbarStyle(.unified(showsTitle: true))
         .commands {
             // "새 윈도우" 대체는 MacCommands의 .newItem 그룹("새 앨범…")이 담당
-            MacCommands(appState: appState)
+            MacCommands(appState: appState, auth: auth)
         }
+    }
+}
+
+/// 올리는 중에 앱을 끄려 하면 한 번 묻는다.
+final class MacAppDelegate: NSObject, NSApplicationDelegate {
+    var isUploading: () -> Bool = { false }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard isUploading() else { return .terminateNow }
+        let alert = NSAlert()
+        alert.messageText = "아직 올리는 중입니다"
+        alert.informativeText = "지금 끄면 남은 파일은 올라가지 않습니다."
+        alert.addButton(withTitle: "계속 올리기")
+        alert.addButton(withTitle: "종료")
+        return alert.runModal() == .alertFirstButtonReturn ? .terminateCancel : .terminateNow
     }
 }

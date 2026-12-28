@@ -13,6 +13,7 @@ import AppKit
 struct AllPhotosGridView: View {
     @EnvironmentObject var photoManager: PhotoManager
     @EnvironmentObject var appState: MacAppState
+    @EnvironmentObject private var auth: MacAuthService
     @StateObject private var prefetcher = ThumbnailPrefetcher()
     @State private var selection: Set<String> = []
     /// 마지막으로 클릭한 사진 — ⏎·리뷰 시작이 여기서부터 시작한다
@@ -64,6 +65,10 @@ struct AllPhotosGridView: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(AppTheme.textSecondary)
+                if auth.canArchive {
+                    Button { archiveSelection() } label: { Label("드라이브에 올리기", systemImage: "arrow.up.circle") }
+                        .buttonStyle(MacActionButtonStyle(primary: false))
+                }
             }
             Button { startReview() } label: {
                 Label("리뷰 시작  ⏎", systemImage: "eye")
@@ -160,6 +165,12 @@ struct AllPhotosGridView: View {
             .contextMenu {
                 let targets = selection.contains(asset.localIdentifier) ? selection.count : 1
                 Button("이 사진부터 리뷰") { appState.startReview(at: index) }
+                if auth.canArchive {
+                    Button(targets > 1 ? "송도청 드라이브에 올리기 (\(targets)장)…" : "송도청 드라이브에 올리기…") {
+                        if !selection.contains(asset.localIdentifier) { selection = [asset.localIdentifier] }
+                        archiveSelection()
+                    }
+                }
                 Divider()
                 Button(targets > 1 ? "휴지통으로 보내기 (\(targets)장)" : "휴지통으로 보내기") {
                     if !selection.contains(asset.localIdentifier) { selection = [asset.localIdentifier] }
@@ -271,6 +282,12 @@ struct AllPhotosGridView: View {
         appState.showToast("휴지통으로 \(assets.count)장 — ⌘Z로 되돌릴 수 있어요")
         selection.removeAll()
         anchorID = nil
+    }
+
+    private func archiveSelection() {
+        let assets = photoManager.allPhotos.filter { selection.contains($0.localIdentifier) }
+        guard !assets.isEmpty else { return }
+        appState.archiveRequest = ArchiveUploadRequest(assets: assets)
     }
 
     /// 마지막으로 클릭한 사진 → 선택 중 가장 앞 사진 → 첫 사진 순으로 시작점을 고른다

@@ -8,6 +8,9 @@ import AppKit
 
 struct MacCommands: Commands {
     @ObservedObject var appState: MacAppState
+    @ObservedObject var auth: MacAuthService
+
+    private var isLocked: Bool { auth.state != .approved }
 
     private static var isEditingText: Bool {
         NSApp.keyWindow?.firstResponder is NSTextView
@@ -35,10 +38,24 @@ struct MacCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("새 앨범…") { appState.showNewAlbum = true }
                 .keyboardShortcut("n", modifiers: .command)
+                .disabled(isLocked)
+            if auth.canArchive {
+                Button("드라이브에 올릴 파일 선택…") {
+                    if let request = ArchiveUploadRequest.chooseFromFinder() { appState.archiveRequest = request }
+                }
+                .keyboardShortcut("o", modifiers: .command)
+            }
+        }
+
+        // ZAKAR 메뉴 — 로그아웃
+        CommandGroup(after: .appInfo) {
+            Button("로그아웃") { appState.confirmSignOut = true }
+                .disabled(isLocked)
         }
 
         // 보기 메뉴 — 모드 전환
         CommandMenu("보기") {
+            Group {
             Button("모든 사진") {
                 appState.endReview()            // 리뷰 중이면 격자로
                 appState.selection = .allPhotos
@@ -46,9 +63,13 @@ struct MacCommands: Commands {
             .keyboardShortcut("1", modifiers: [.command, .option])
             Button("유사 그룹") { appState.selection = .similarGroups }
                 .keyboardShortcut("2", modifiers: [.command, .option])
+            Button("송도청 아카이브") { appState.selection = .archive }
+                .keyboardShortcut("3", modifiers: [.command, .option])
             Divider()
             Button("휴지통") { appState.selection = .trash }
                 .keyboardShortcut(.delete, modifiers: [.command, .shift])
+            }
+            .disabled(isLocked)
         }
     }
 }

@@ -12,6 +12,7 @@ struct AlbumDetailView: View {
 
     @EnvironmentObject var photoManager: PhotoManager
     @EnvironmentObject var appState: MacAppState
+    @EnvironmentObject private var auth: MacAuthService
     @StateObject private var prefetcher = ThumbnailPrefetcher()
     @State private var assets: [PHAsset] = []
     @State private var isLoading = true
@@ -39,6 +40,13 @@ struct AlbumDetailView: View {
                 .font(.callout)
                 .foregroundStyle(AppTheme.textSecondary)
             Spacer()
+            if auth.canArchive {
+                Button { appState.archiveRequest = ArchiveUploadRequest(assets: assets, suggestedName: album.title) } label: {
+                    Label("앨범을 드라이브에 올리기", systemImage: "arrow.up.circle")
+                }
+                .buttonStyle(MacActionButtonStyle(primary: false))
+                .disabled(assets.isEmpty)
+            }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)

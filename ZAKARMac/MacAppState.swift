@@ -64,6 +64,20 @@ final class MacAppState: ObservableObject {
     let undo = UndoManager()
     /// ⌘N 새 앨범 시트 (메뉴바 Commands → 루트 뷰)
     @Published var showNewAlbum = false
+    @Published var confirmSignOut = false
+    /// 송도청 드라이브에 올릴 사진·파일 (행사 이름을 정하는 시트 → 루트 뷰)
+    @Published var archiveRequest: ArchiveUploadRequest?
+
+    /// 로그인한 사람이 바뀌면 앞사람이 열어 둔 화면과 되돌리기 기록을 남기지 않는다.
+    func resetForAccountChange() {
+        archiveRequest = nil
+        showNewAlbum = false
+        confirmSignOut = false
+        quickLook = nil
+        undo.removeAllActions()
+        selection = .allPhotos
+    }
+
     /// 화면 하단 임시 안내 (앨범 없음 등). 표시 후 자동 소멸.
     @Published var toast: String?
 
@@ -154,7 +168,7 @@ final class MacAppState: ObservableObject {
     }
 
     private func dispatchKey(_ key: MacKey, _ mods: NSEvent.ModifierFlags) -> Bool {
-        guard showNewAlbum == false else { return false }   // 시트가 떠 있으면 시트가 우선
+        guard showNewAlbum == false, archiveRequest == nil else { return false }   // 시트가 떠 있으면 시트가 우선
         // ⌘Z/⌘⇧Z는 어느 화면에서든 여기서 처리 — 메뉴 단축키는 문자 기반이라 한글 입력기에서 흔들린다.
         // ⌃Z도 같은 뜻으로 받는다 (Windows 습관으로 컨트롤을 누르는 사용자)
         if key == .letterZ, mods.zakarIsCommandOnly || mods.zakarIsControlOnly {

@@ -11,6 +11,8 @@ struct SidebarView: View {
     @EnvironmentObject var photoManager: PhotoManager
     @EnvironmentObject var appState: MacAppState
     @EnvironmentObject var flyController: FlyToTrashController
+    @EnvironmentObject private var auth: MacAuthService
+    @EnvironmentObject private var archive: ChurchArchive
     @Binding var selection: MacDestination?
     @State private var favoriteCount = 0
     /// 앨범 목록 펼침 상태 — 다음에 켜도 그대로 (기본은 접힘)
@@ -96,6 +98,25 @@ struct SidebarView: View {
                 }
             }
 
+            Section("공유") {
+                HStack {
+                    Label("송도청 아카이브", systemImage: "archivebox")
+                    Spacer()
+                    if archive.isUploading {
+                        Text("\(archive.doneCount)/\(archive.queue.count)")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(AppTheme.accent)
+                            .accessibilityLabel("\(archive.queue.count)개 중 \(archive.doneCount)개 올림")
+                    }
+                }
+                .tag(MacDestination.archive)
+                .dropDestination(for: ArchiveDrop.self) { drops, _ in   // 앱 안의 사진과 Finder 파일을 모두 받는다
+                    guard auth.canArchive, let request = ArchiveUploadRequest(drops: drops) else { return false }
+                    appState.archiveRequest = request
+                    return true
+                }
+            }
+
             Section {
                 HStack {
                     Label("휴지통", systemImage: "trash")
@@ -130,10 +151,34 @@ struct SidebarView: View {
             favoriteCount = PHAsset.fetchAssets(with: options).count
         }
         .safeAreaInset(edge: .bottom) {
-            if photoManager.isAnalyzing {
-                AnalysisProgressIndicator(groupCount: photoManager.groupedPhotos.count)
+            VStack(spacing: 0) {
+                if photoManager.isAnalyzing {
+                    AnalysisProgressIndicator(groupCount: photoManager.groupedPhotos.count)
+                }
+                account
             }
         }
+    }
+
+    private var account: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "person.crop.circle").foregroundStyle(AppTheme.textSecondary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(auth.user?.name ?? "").font(.callout).foregroundStyle(AppTheme.textPrimary)
+                Text(auth.user?.department ?? "").font(.caption).foregroundStyle(AppTheme.textSecondary)
+            }
+            .lineLimit(1)
+            Spacer()
+            Button { appState.confirmSignOut = true } label: {
+                Image(systemName: "rectangle.portrait.and.arrow.right").frame(width: 28, height: 28).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(AppTheme.textSecondary)
+            .help("로그아웃")
+            .accessibilityLabel("로그아웃")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 
     /// 드롭된 id → PHAsset. 모든 사진에서 여러 장을 끌면 id들이 줄바꿈으로 이어져 한 덩어리로 온다.

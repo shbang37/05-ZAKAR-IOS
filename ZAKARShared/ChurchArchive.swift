@@ -1,6 +1,8 @@
 import Foundation
 import Combine
 import Photos
+import AVFoundation
+import ImageIO
 import UniformTypeIdentifiers
 
 // ============================================================
@@ -70,8 +72,9 @@ final class ChurchArchive: ObservableObject {
 
     // MARK: - 업로드
 
-    func upload(assets: [PHAsset], eventName: String) async {
-        let year = Self.eventYear(for: assets)
+    /// year를 주지 않으면 가장 먼저 찍은 사진의 연도를 쓴다.
+    func upload(assets: [PHAsset], eventName: String, year: Int? = nil) async {
+        let year = year ?? Self.eventYear(for: assets)
         let sorted = assets.sorted { ($0.creationDate ?? .distantPast) < ($1.creationDate ?? .distantPast) }
         queue += sorted.map { asset in
             Item(source: .asset(asset), eventName: eventName, year: year,
@@ -80,8 +83,8 @@ final class ChurchArchive: ObservableObject {
         await run()
     }
 
-    func upload(documents: [URL], eventName: String) async {
-        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+    func upload(documents: [URL], eventName: String, year: Int? = nil) async {
+        let year = year ?? Calendar(identifier: .gregorian).component(.year, from: Date())
         queue += documents.map {
             Item(source: .document($0), eventName: eventName, year: year, name: $0.lastPathComponent)
         }
@@ -139,7 +142,12 @@ final class ChurchArchive: ObservableObject {
     private func upload(_ item: Item, to eventID: String) async throws {
         let id = item.id
         let progress: @Sendable (Double) -> Void = { [weak self] value in
-            Task { @MainActor [weak self] in self?.update(id) { $0.progress = max($0.progress, value) } }
+            Task { @MainActor [weak self] in
+                // 1%씩만 알린다. 전송 조각마다 알리면 화면 전체가 계속 다시 그려진다.
+                guard let self, let current = self.queue.first(where: { $0.id == id })?.progress,
+                      value - current >= 0.01 || (value >= 1 && current < 1) else { return }
+                self.update(id) { $0.progress = value }
+            }
         }
         switch item.source {
         case .asset(let asset):
@@ -151,15 +159,44 @@ final class ChurchArchive: ObservableObject {
         case .document(let url):
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-            try await client.upload(fileURL: url, name: url.lastPathComponent, contentType: type,
-                                    takenAt: nil, eventID: eventID, progress: progress)
+            try await client.upload(fileURL: url, name: url.lastPathComponent, contentType: Self.contentType(of: url),
+                                    takenAt: await Self.takenDate(of: url), eventID: eventID, progress: progress)
         }
     }
 
     private func update(_ id: UUID, _ change: (inout Item) -> Void) {
         guard let index = queue.firstIndex(where: { $0.id == id }) else { return }
         change(&queue[index])
+    }
+
+    // MARK: - 파일 정보
+
+    nonisolated static func contentType(of url: URL) -> String {
+        switch url.pathExtension.lowercased() {
+        case "hwp": "application/x-hwp"  // 한글이 설치되지 않은 기기는 형식을 모른다
+        case "hwpx": "application/vnd.hancom.hwpx"
+        case let ext: UTType(filenameExtension: ext)?.preferredMIMEType ?? "application/octet-stream"
+        }
+    }
+
+    /// 사진·영상 파일 안에 적힌 촬영 시각. 문서이거나 기록이 없으면 nil.
+    nonisolated static func takenDate(of url: URL) async -> Date? {
+        let type = contentType(of: url)
+        if type.hasPrefix("image/") {
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                  let exif = info[kCGImagePropertyExifDictionary] as? [CFString: Any],
+                  let text = exif[kCGImagePropertyExifDateTimeOriginal] as? String else { return nil }
+            let format = DateFormatter()
+            format.locale = Locale(identifier: "en_US_POSIX")
+            format.dateFormat = "yyyy:MM:dd HH:mm:ss"
+            return format.date(from: text)
+        }
+        if type.hasPrefix("video/") {
+            guard let item = try? await AVURLAsset(url: url).load(.creationDate) else { return nil }
+            return try? await item.load(.dateValue)
+        }
+        return nil
     }
 
     // MARK: - 원본 꺼내기

@@ -10,7 +10,8 @@
 #   2) appleid.apple.com → 로그인 및 보안 → 앱 암호 생성
 #   3) 아래 명령으로 공증 자격증명 저장 (암호는 본인만 입력)
 #      xcrun notarytool store-credentials "zakar-notary" \
-#        --apple-id <애플ID> --team-id 3WZ7DUJB2W --password <앱 암호>
+#        --apple-id <애플ID> --team-id 3WZ7DUJB2W
+#      (앱 암호는 물어볼 때 입력 — 명령에 적으면 터미널 기록에 남는다)
 #
 # 사용: bash Tools/MacRelease/package_mac.sh
 # ============================================================
@@ -36,7 +37,7 @@ fi
 if ! xcrun notarytool history --keychain-profile "$KEYCHAIN_PROFILE" >/dev/null 2>&1; then
   echo "❌ 공증 자격증명 '$KEYCHAIN_PROFILE' 이 없습니다."
   echo "   xcrun notarytool store-credentials \"$KEYCHAIN_PROFILE\" \\"
-  echo "     --apple-id <애플ID> --team-id $TEAM_ID --password <앱 암호>"
+  echo "     --apple-id <애플ID> --team-id $TEAM_ID   (앱 암호는 물어볼 때 입력)"
   exit 1
 fi
 
