@@ -45,11 +45,12 @@ final class ChurchArchive: ObservableObject {
     var hasFailures: Bool { queue.contains { if case .failed = $0.status { true } else { false } } }
 
     /// 행사 연도는 올리는 날이 아니라 가장 먼저 찍은 사진의 연도를 쓴다.
-    /// 시계가 초기화된 카메라의 날짜(2000년 이전)는 믿지 않는다.
+    /// 시계가 틀린 카메라의 날짜(2000년 이전이나 먼 미래)는 믿지 않는다.
     static func eventYear(for assets: some Sequence<PHAsset>) -> Int {
         let calendar = Calendar(identifier: .gregorian)
-        return assets.compactMap(\.creationDate).map { calendar.component(.year, from: $0) }.filter { $0 > 2000 }.min()
-            ?? calendar.component(.year, from: Date())
+        let thisYear = calendar.component(.year, from: Date())
+        return assets.compactMap(\.creationDate).map { calendar.component(.year, from: $0) }
+            .filter { $0 > 2000 && $0 <= thisYear + 1 }.min() ?? thisYear
     }
 
     /// 서버가 받는 행사 이름의 최대 글자 수

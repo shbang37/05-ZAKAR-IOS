@@ -148,7 +148,7 @@ extension AppTheme {
     static let textSecondary = Color(red: 0xA9 / 255, green: 0xA4 / 255, blue: 0xAE / 255)  // #A9A4AE
 
     /// 약한 글자 — 힌트 · 개수
-    static let textTertiary = Color(red: 0x75 / 255, green: 0x71 / 255, blue: 0x7B / 255)  // #75717B
+    static let textTertiary = Color(red: 0x91 / 255, green: 0x8D / 255, blue: 0x97 / 255)  // #918D97
 
     /// 골드 — 강조 · 선택 · 즐겨찾기 · 대표 전용
     static let accent = gracefulGold  // #D4AF37

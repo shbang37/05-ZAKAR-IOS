@@ -11,6 +11,7 @@ struct PhotoSelectionView: View {
     
     @State private var selectedAssets: Set<PHAsset> = []
     @State private var eventName: String = ""
+    @State private var pickedYear: Int?
     @State private var showUploadConfirmation = false
     @State private var isUploading = false
     @State private var uploadProgress: Double = 0
@@ -225,10 +226,9 @@ struct PhotoSelectionView: View {
                         selectionInfoCard
                         
                         // 행사 이름 입력
-                        eventNameInputCard
-                        
-                        // 업로드 경로 미리보기
-                        uploadPathPreviewCard
+                        UploadEventCard(destination: destination, eventName: $eventName, pickedYear: $pickedYear,
+                                        suggestedYear: ChurchArchive.eventYear(for: selectedAssets),
+                                        fileExample: "20260801_143022_IMG_1234.heic")
                         
                         // 업로드 버튼
                         uploadButtonCard
@@ -276,84 +276,6 @@ struct PhotoSelectionView: View {
         }
         .padding(16)
         .background(GlassCard(cornerRadius: AppTheme.Radius.card))
-    }
-    
-    private var eventNameInputCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "pencil")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(AppTheme.accent)
-                Text("행사 이름")
-                    .font(AppTheme.Typography.body.weight(.bold))
-                    .foregroundStyle(AppTheme.textPrimary)
-            }
-            
-            Text("업로드할 폴더의 행사 이름을 입력하세요")
-                .font(AppTheme.Typography.caption)
-                .foregroundStyle(AppTheme.textSecondary)
-            
-            TextField("예: 주일예배, 수련회, 크리스마스", text: $eventName)
-                .onChange(of: eventName) { _, name in
-                    if name.count > ChurchArchive.maxEventName { eventName = String(name.prefix(ChurchArchive.maxEventName)) }
-                }
-                .font(AppTheme.Typography.body)
-                .foregroundStyle(AppTheme.textPrimary)
-                .tint(AppTheme.accent)
-                .padding(12)
-                .frame(minHeight: 44)
-                .background(AppTheme.elevated)
-                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
-                        .stroke(AppTheme.hairline, lineWidth: 1)
-                )
-        }
-        .padding(16)
-        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
-    }
-    
-    private var uploadPathPreviewCard: some View {
-        let folderPath = ChurchArchive.folderPreview(eventName: eventName, year: ChurchArchive.eventYear(for: selectedAssets))
-        let sampleFileName = "20260801_143022_IMG_1234.heic"
-        
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "folder.badge.gearshape")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(AppTheme.accent)
-                Text("업로드 경로 미리보기")
-                    .font(AppTheme.Typography.body.weight(.bold))
-                    .foregroundStyle(AppTheme.textPrimary)
-            }
-            
-            VStack(alignment: .leading, spacing: 8) {
-                pathRow(label: "폴더", value: folderPath)
-                pathRow(label: "파일 예시", value: sampleFileName)
-            }
-            Text(ChurchArchive.sharingNotice)
-                .font(AppTheme.Typography.caption)
-                .foregroundStyle(AppTheme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(16)
-        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
-    }
-    
-    private func pathRow(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(AppTheme.Typography.badge.weight(.semibold))
-                .foregroundStyle(AppTheme.textTertiary)
-            Text(value)
-                .font(AppTheme.Typography.caption.monospaced())
-                .foregroundStyle(AppTheme.textSecondary)
-                .lineLimit(2)
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppTheme.elevated)
-        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous))
     }
     
     private var uploadButtonCard: some View {
@@ -446,7 +368,7 @@ struct PhotoSelectionView: View {
             // ── 송도청 드라이브 업로드 (서버 경유, 원본) ───────────
             selectedAssets.removeAll()
             dismiss()
-            await archive.upload(assets: assetArray, eventName: eventName)
+            await archive.upload(assets: assetArray, eventName: eventName, year: pickedYear)
 
         case .aws(let awsService, let department, let userId):
             // ── AWS S3 업로드 ─────────────────────────────────────

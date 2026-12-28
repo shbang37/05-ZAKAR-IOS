@@ -11,6 +11,7 @@ struct DocumentPickerView: View {
     
     @State private var selectedURLs: [URL] = []
     @State private var eventName: String = ""
+    @State private var pickedYear: Int?
     @State private var showPicker = false
     @State private var showUploadConfirmation = false
     
@@ -177,8 +178,8 @@ struct DocumentPickerView: View {
                 
                 ScrollView {
                     VStack(spacing: 20) {
-                        eventNameInputCard
-                        uploadPathPreview
+                        UploadEventCard(destination: destination, eventName: $eventName, pickedYear: $pickedYear,
+                                        suggestedYear: Calendar(identifier: .gregorian).component(.year, from: Date()))
                         uploadButton
                         
                         Spacer(minLength: 30)
@@ -205,76 +206,6 @@ struct DocumentPickerView: View {
             }
         }
         .preferredColorScheme(.dark)
-    }
-    
-    private var eventNameInputCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "pencil")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(AppTheme.accent)
-                Text("행사 이름")
-                    .font(AppTheme.Typography.body.weight(.bold))
-                    .foregroundStyle(AppTheme.textPrimary)
-            }
-            
-            Text("업로드할 폴더의 행사 이름을 입력하세요")
-                .font(AppTheme.Typography.caption)
-                .foregroundStyle(AppTheme.textSecondary)
-            
-            TextField("예: 주일예배, 수련회, 크리스마스", text: $eventName)
-                .onChange(of: eventName) { _, name in
-                    if name.count > ChurchArchive.maxEventName { eventName = String(name.prefix(ChurchArchive.maxEventName)) }
-                }
-                .font(AppTheme.Typography.body)
-                .foregroundStyle(AppTheme.textPrimary)
-                .tint(AppTheme.accent)
-                .padding(12)
-                .frame(minHeight: 44)
-                .background(AppTheme.elevated)
-                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
-                        .stroke(AppTheme.hairline, lineWidth: 1)
-                )
-        }
-        .padding(16)
-        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
-    }
-    
-    private var uploadPathPreview: some View {
-        let folderPath = ChurchArchive.folderPreview(eventName: eventName, year: Calendar(identifier: .gregorian).component(.year, from: Date()))
-        
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "folder.badge.gearshape")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(AppTheme.accent)
-                Text("업로드 경로 미리보기")
-                    .font(AppTheme.Typography.body.weight(.bold))
-                    .foregroundStyle(AppTheme.textPrimary)
-            }
-            
-            VStack(alignment: .leading, spacing: 4) {
-                Text("폴더")
-                    .font(AppTheme.Typography.badge.weight(.semibold))
-                    .foregroundStyle(AppTheme.textTertiary)
-                Text(folderPath)
-                    .font(AppTheme.Typography.caption.monospaced())
-                    .foregroundStyle(AppTheme.textSecondary)
-                    .lineLimit(2)
-            }
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AppTheme.elevated)
-            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous))
-            Text(ChurchArchive.sharingNotice)
-                .font(AppTheme.Typography.caption)
-                .foregroundStyle(AppTheme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(16)
-        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
     
     private var uploadButton: some View {
@@ -333,7 +264,7 @@ struct DocumentPickerView: View {
             // ── 송도청 드라이브 업로드 (서버 경유, 원본) ───────────
             selectedURLs.removeAll()
             dismiss()
-            await archive.upload(documents: urlsToUpload, eventName: eventName)
+            await archive.upload(documents: urlsToUpload, eventName: eventName, year: pickedYear)
 
         case .aws:
             // AWS 문서 업로드는 추후 지원 예정 — 현재는 Google Drive로 fallback

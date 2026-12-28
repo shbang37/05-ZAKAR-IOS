@@ -11,6 +11,8 @@ struct AlbumPickerView: View {
     
     @State private var selectedAlbum: AlbumInfo?
     @State private var eventName: String = ""
+    @State private var pickedYear: Int?
+    @State private var albumYear = Calendar(identifier: .gregorian).component(.year, from: Date())
     @State private var isUploading = false
     @State private var uploadProgress: Double = 0
     @State private var currentUploadIndex = 0
@@ -187,11 +189,9 @@ struct AlbumPickerView: View {
                         // 앨범 정보
                         albumInfoCard(album: album)
                         
-                        // 행사 이름 입력
-                        eventNameInputCard(album: album)
-                        
-                        // 업로드 경로 미리보기
-                        uploadPathPreview(album: album)
+                        // 행사 이름과 연도, 저장 위치
+                        UploadEventCard(destination: destination, eventName: $eventName, pickedYear: $pickedYear,
+                                        suggestedYear: albumYear, fileExample: "20260801_143022_IMG_1234.heic")
                         
                         // 업로드 버튼
                         uploadButton(album: album)
@@ -222,6 +222,8 @@ struct AlbumPickerView: View {
         .preferredColorScheme(.dark)
         .onAppear {
             eventName = generateEventName(from: album)
+            pickedYear = nil
+            albumYear = ChurchArchive.eventYear(for: assets(in: album))
         }
     }
     
@@ -252,82 +254,6 @@ struct AlbumPickerView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(GlassCard(cornerRadius: AppTheme.Radius.card))
-    }
-    
-    private func eventNameInputCard(album: AlbumInfo) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "pencil")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(AppTheme.accent)
-                Text("행사 이름")
-                    .font(AppTheme.Typography.body.weight(.bold))
-                    .foregroundStyle(AppTheme.textPrimary)
-            }
-            
-            TextField("행사 이름 입력", text: $eventName)
-                .onChange(of: eventName) { _, name in
-                    if name.count > ChurchArchive.maxEventName { eventName = String(name.prefix(ChurchArchive.maxEventName)) }
-                }
-                .font(AppTheme.Typography.body)
-                .foregroundStyle(AppTheme.textPrimary)
-                .tint(AppTheme.accent)
-                .padding(12)
-                .frame(minHeight: 44)
-                .background(AppTheme.elevated)
-                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
-                        .stroke(AppTheme.hairline, lineWidth: 1)
-                )
-        }
-        .padding(16)
-        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
-    }
-    
-    private func uploadPathPreview(album: AlbumInfo) -> some View {
-        let year = Calendar(identifier: .gregorian).component(.year, from: album.startDate ?? Date())
-        let folderPath = ChurchArchive.folderPreview(eventName: eventName, year: year)
-        let sampleFileName = "20260801_143022_IMG_1234.heic"
-        
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "folder.badge.gearshape")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(AppTheme.accent)
-                Text("업로드 경로 미리보기")
-                    .font(AppTheme.Typography.body.weight(.bold))
-                    .foregroundStyle(AppTheme.textPrimary)
-            }
-            
-            VStack(alignment: .leading, spacing: 8) {
-                pathRow(label: "폴더", value: folderPath)
-                pathRow(label: "파일 예시", value: sampleFileName)
-            }
-            Text(ChurchArchive.sharingNotice)
-                .font(AppTheme.Typography.caption)
-                .foregroundStyle(AppTheme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(GlassCard(cornerRadius: AppTheme.Radius.card))
-    }
-    
-    private func pathRow(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(AppTheme.Typography.badge.weight(.semibold))
-                .foregroundStyle(AppTheme.textTertiary)
-            Text(value)
-                .font(AppTheme.Typography.caption.monospaced())
-                .foregroundStyle(AppTheme.textSecondary)
-                .lineLimit(2)
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppTheme.elevated)
-        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous))
     }
     
     private func uploadButton(album: AlbumInfo) -> some View {
@@ -406,13 +332,15 @@ struct AlbumPickerView: View {
         return album.title
     }
     
+    private func assets(in album: AlbumInfo) -> [PHAsset] {
+        var found: [PHAsset] = []
+        PHAsset.fetchAssets(in: album.collection, options: nil).enumerateObjects { asset, _, _ in found.append(asset) }
+        return found
+    }
+
     private func startUpload(album: AlbumInfo) async {
         // 앨범에서 PHAsset 가져오기
-        let assets = PHAsset.fetchAssets(in: album.collection, options: nil)
-        var assetArray: [PHAsset] = []
-        assets.enumerateObjects { asset, _, _ in
-            assetArray.append(asset)
-        }
+        let assetArray = assets(in: album)
         guard !assetArray.isEmpty else { return }
 
         switch destination {
@@ -420,7 +348,7 @@ struct AlbumPickerView: View {
             // ── 송도청 드라이브 업로드 (서버 경유, 원본) ───────────
             selectedAlbum = nil
             dismiss()
-            await archive.upload(assets: assetArray, eventName: eventName)
+            await archive.upload(assets: assetArray, eventName: eventName, year: pickedYear)
 
         case .aws(let awsService, let department, let userId):
             // ── AWS S3 업로드 ─────────────────────────────────────
