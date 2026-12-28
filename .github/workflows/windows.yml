@@ -1,0 +1,97 @@
+name: ZAKAR Windows
+
+on:
+  push:
+    paths: ['Windows/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: Windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Flutter 준비
+        working-directory: ${{ github.workspace }}
+        run: |
+          git clone --quiet --depth 1 --branch 3.41.9 https://github.com/flutter/flutter.git C:\flutter
+          "C:\flutter\bin" >> $env:GITHUB_PATH
+          C:\flutter\bin\flutter.bat config --no-analytics | Out-Null
+
+      - name: 검사와 시험
+        run: |
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE) { exit 1 }
+          flutter analyze
+          if ($LASTEXITCODE) { exit 1 }
+          flutter test
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: 실제 Windows 기능 시험
+        run: flutter test integration_test -d windows
+
+      - name: 앱 빌드
+        run: |
+          flutter build windows --release
+          if ($LASTEXITCODE) { exit 1 }
+          # 받는 PC에 Visual C++ 구성 요소가 없어도 실행되도록 함께 넣는다
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "$($crt.FullName)\$dll" build\windows\x64\runner\Release\ -ErrorAction Stop
+          }
+
+      - name: 설치 파일 만들기
+        run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version: ([\d.]+)').Matches[0].Groups[1].Value
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=$version" installer\zakar.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem dist | Format-Table Name, Length
+          (Get-FileHash dist\*.exe -Algorithm SHA256).Hash
+
+      - name: 설치해서 실행해 보기
+        run: |
+          $setup = (Get-ChildItem dist\*.exe).FullName
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($p.ExitCode) { throw "설치 실패 $($p.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\Programs\ZAKAR\ZAKAR.exe"
+          $app = Start-Process $exe -PassThru
+          Start-Sleep 12
+          if ($app.HasExited) { throw "앱이 바로 꺼졌습니다. 코드 $($app.ExitCode)" }
+          $app.Refresh()
+          "창 제목: $($app.MainWindowTitle)"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $image.Save("$PWD\shots\windows.png")
+          Stop-Process $app
+          $un = Start-Process "$env:LOCALAPPDATA\Programs\ZAKAR\unins000.exe" -ArgumentList '/VERYSILENT' -Wait -PassThru
+          Start-Sleep 3
+          if (Test-Path $exe) { throw '제거 뒤에도 앱이 남아 있습니다' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZAKAR-Windows
+          path: Windows/dist/*.exe
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screen
+          path: Windows/shots/*.png
+          if-no-files-found: ignore
