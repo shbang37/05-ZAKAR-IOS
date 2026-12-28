@@ -92,10 +92,11 @@ class _UploadDialogState extends State<UploadDialog> {
                   ),
                 ),
                 SizedBox(
-                  width: 130,
+                  width: 150,
                   child: DropdownButtonFormField<int>(
                     key: ValueKey(_year),
                     initialValue: _year,
+                    isExpanded: true, // 글자를 크게 써도 넘치지 않게
                     decoration: const InputDecoration(labelText: '연도'),
                     items: [for (var y = _thisYear + 1; y >= 2000; y--) DropdownMenuItem(value: y, child: Text('$y년'))],
                     onChanged: (y) => setState(() => _year = y ?? _year),

@@ -139,6 +139,7 @@ class _LoginPageState extends State<LoginPage> {
     }
     return DropdownButtonFormField<String>(
       initialValue: _department,
+      isExpanded: true,
       decoration: const InputDecoration(labelText: '부서'),
       items: [for (final d in _departments) DropdownMenuItem(value: d, child: Text(d))],
       onChanged: (value) => setState(() => _department = value),

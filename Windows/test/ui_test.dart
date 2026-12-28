@@ -181,6 +181,23 @@ void main() {
     expect(find.byType(FileViewer), findsNothing);
   });
 
+  uiTest('Windows에서 글자를 크게 써도 넘치지 않는다', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await start(tester);
+    showDialog<UploadPlan>(
+      context: tester.element(find.text('파일 선택')),
+      builder: (_) => UploadDialog(paths: const [], events: auth.archive.events),
+    );
+    await settle(tester);
+    expect(find.text('올릴 수 있는 파일이 없습니다.'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await settle(tester);
+    await tester.tap(find.text('여름 수련회'));
+    await settle(tester);
+    expect(find.text('모두 저장'), findsOneWidget);
+  });
+
   uiTest('좁은 창에서도 넘치지 않고, 로그아웃하면 열린 화면이 닫힌다', (tester) async {
     await start(tester, size: const Size(640, 480));
     await tester.scrollUntilVisible(find.text('여름 수련회'), 200, scrollable: find.byType(Scrollable).first);
