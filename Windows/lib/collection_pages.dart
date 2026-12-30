@@ -339,7 +339,7 @@ class _TrashPageState extends State<TrashPage> with GridKeys {
     if (result.kept == 0) return desk.showToast('${result.recycled}장을 Windows 휴지통으로 보냈습니다');
     await showError(context, '${result.kept}장은 지우지 않았습니다', [
       if (result.recycled > 0) '${result.recycled}장은 Windows 휴지통으로 보냈습니다.',
-      if (result.noRecycleBin > 0) '${result.noRecycleBin}장은 휴지통을 쓸 수 없는 곳(USB·네트워크 드라이브 등)에 있습니다. 지우면 되찾을 수 없어 그대로 두었습니다. 필요하면 파일 탐색기에서 직접 지워 주세요.',
+      if (result.noRecycleBin > 0) '${result.noRecycleBin}장은 Windows 휴지통에 넣을 수 없습니다(USB·네트워크 드라이브, 꺼 둔 휴지통, 너무 큰 파일 등). 지우면 되찾을 수 없어 그대로 두었습니다. 필요하면 파일 탐색기에서 직접 지워 주세요.',
       if (result.cloudOnly > 0) '${result.cloudOnly}장은 OneDrive에만 있어 Windows 휴지통에서 되찾을 수 없습니다. 파일 탐색기에서 내려받은 뒤 비워 주세요.',
       if (result.changed > 0) '${result.changed}장은 휴지통에 넣은 뒤 파일이 바뀌었습니다. F5로 다시 읽고 확인해 주세요.',
       if (result.failed > 0) '${result.failed}장은 다른 앱이 쓰고 있거나, 권한이 없거나, 폴더 경로가 너무 깁니다. 그 앱을 닫고 다시 해 주세요.',

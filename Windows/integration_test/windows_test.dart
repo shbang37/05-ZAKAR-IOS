@@ -58,24 +58,24 @@ void main() {
     expect(file.existsSync(), true);
   });
 
-  testWidgets('휴지통보다 큰 파일과 휴지통을 끈 PC에서는 완전히 지우지 않는다', (tester) async {
-    Future<void> setBin(int megabytes, int nuke) async {
-      final script = r"Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume' | ForEach-Object { "
-          'Set-ItemProperty \$_.PSPath MaxCapacity $megabytes -Type DWord; Set-ItemProperty \$_.PSPath NukeOnDelete $nuke -Type DWord }';
-      final result = await Process.run('powershell', ['-NoProfile', '-Command', script]);
-      expect('${result.stderr}', isEmpty);
-    }
+  Future<void> setBin(int megabytes, int nuke) async {
+    final script = r"Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume' | ForEach-Object { "
+        'Set-ItemProperty \$_.PSPath MaxCapacity $megabytes -Type DWord; Set-ItemProperty \$_.PSPath NukeOnDelete $nuke -Type DWord }';
+    final result = await Process.run('powershell', ['-NoProfile', '-Command', script]);
+    expect('${result.stderr}', isEmpty);
+  }
 
-    final dir = Directory.systemTemp.createTempSync('zakar');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    addTearDown(() => setBin(5000, 0));
-    for (final (name, size, nuke) in [('큰 파일', 1, 0), ('끈 휴지통', 5000, 1)]) {
+  for (final (name, size, nuke) in [('휴지통보다 큰 파일', 1, 0), ('휴지통을 끈 PC', 5000, 1)]) {
+    testWidgets('완전히 지우지 않는다: $name', (tester) async {
+      final dir = Directory.systemTemp.createTempSync('zakar');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      addTearDown(() => setBin(5000, 0));
       await setBin(size, nuke);
-      final file = File(p.join(dir.path, '$name.jpg'))..writeAsBytesSync(List.filled(8 << 20, 7));
-      final result = await Native.instance.recycle(file.path);
-      expect(file.existsSync() ? 'kept' : '${await inRecycleBin(name)}', result == RecycleResult.recycled ? '1' : 'kept', reason: '$name: $result');
-    }
-  }, timeout: const Timeout(Duration(minutes: 2)));
+      final file = File(p.join(dir.path, '큰 사진.jpg'))..writeAsBytesSync(List.filled(8 << 20, 7));
+      expect(await Native.instance.recycle(file.path), RecycleResult.noRecycleBin);
+      expect(file.existsSync(), true);
+    }, timeout: const Timeout(Duration(minutes: 1)));
+  }
 
   testWidgets('탐색기 미리보기와 사진 폴더를 얻는다', (tester) async {
     final icon = File(p.join(p.current, 'assets', 'icon.png'));

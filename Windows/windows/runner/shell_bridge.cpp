@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <string>
 
 using Microsoft::WRL::ComPtr;
 
@@ -74,6 +75,35 @@ class RecycleOnlySink final : public IFileOperationProgressSink {
   IFACEMETHODIMP ResumeTimer() override { return S_OK; }
 };
 
+DWORD ReadDword(HKEY root, const std::wstring& key, const wchar_t* name, DWORD fallback) {
+  DWORD value = 0, size = sizeof(value);
+  return ::RegGetValueW(root, key.c_str(), name, RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS ? value : fallback;
+}
+
+// 휴지통을 껐거나 파일이 휴지통 용량보다 크면 Windows는 완전히 지우려 한다. 그런 파일은 시작하지 않는다.
+bool CanRecycle(const wchar_t* path) {
+  const std::wstring explorer = L"Software\\Microsoft\\Windows\\CurrentVersion\\";
+  for (HKEY root : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {
+    if (ReadDword(root, explorer + L"Policies\\Explorer", L"NoRecycleFiles", 0)) return false;
+  }
+  std::wstring mount(32768, L'\0');
+  wchar_t volume[MAX_PATH] = {};
+  if (!::GetVolumePathNameW(path, &mount[0], static_cast<DWORD>(mount.size())) ||
+      !::GetVolumeNameForVolumeMountPointW(mount.c_str(), volume, MAX_PATH)) {
+    return true;  // 네트워크 드라이브 등은 PreDeleteItem이 가린다
+  }
+  const std::wstring name = volume;  // 중괄호 안이 볼륨 번호
+  const size_t open = name.find(L'{'), close = name.find(L'}');
+  if (open == std::wstring::npos || close == std::wstring::npos) return true;
+  const std::wstring key = explorer + L"Explorer\\BitBucket\\Volume\\" + name.substr(open, close - open + 1);
+  if (ReadDword(HKEY_CURRENT_USER, key, L"NukeOnDelete", 0)) return false;
+  const DWORD megabytes = ReadDword(HKEY_CURRENT_USER, key, L"MaxCapacity", MAXDWORD);
+  WIN32_FILE_ATTRIBUTE_DATA data = {};
+  if (megabytes == MAXDWORD || !::GetFileAttributesExW(path, GetFileExInfoStandard, &data)) return true;
+  const uint64_t size = (static_cast<uint64_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+  return size < (static_cast<uint64_t>(megabytes) << 20);
+}
+
 }  // namespace
 
 void SetBridgeWindow(HWND window) { g_window = window; }
@@ -90,6 +120,7 @@ ZAKAR_API void zakar_input_method(int32_t enabled) {
 
 // 0 = 휴지통으로 보냄, 1 = 휴지통을 쓸 수 없는 곳이라 지우지 않음, 2 = 실패
 ZAKAR_API int32_t zakar_recycle(const wchar_t* path) {
+  if (!CanRecycle(path)) return 1;
   ComScope com;
   ComPtr<IFileOperation> operation;
   ComPtr<IShellItem> item;
