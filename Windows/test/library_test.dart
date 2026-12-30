@@ -41,9 +41,9 @@ void main() {
     dir = Directory.systemTemp.createTempSync('zakar-pics');
     Native.instance = native = FakeNative();
   });
-  tearDown(() {
-    store.deleteSync(recursive: true);
-    dir.deleteSync(recursive: true);
+  tearDown(() async {
+    await removeTemp(store);
+    await removeTemp(dir);
   });
 
   test('폴더를 읽어 최신순으로 놓고 닮은 사진만 묶는다', () async {

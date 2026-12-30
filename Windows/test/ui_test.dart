@@ -24,6 +24,8 @@ void main() {
   late Library library;
   late Directory home;
 
+  setUp(() => Native.instance = FakeNative());
+
   setUpAll(() async {
     HttpOverrides.global = null;
     if (!_shots) return;
@@ -69,7 +71,7 @@ void main() {
     });
     addTearDown(() => tester.runAsync(server.close));
     home = Directory.systemTemp.createTempSync('zakar-home');
-    addTearDown(() => home.deleteSync(recursive: true));
+    addTearDown(() => tester.runAsync(() => removeTemp(home)));
     library = Library(store: home);
     if (folders.isNotEmpty) {
       await tester.runAsync(() async {
@@ -147,7 +149,7 @@ void main() {
     await start(tester);
     await shot('3-archive');
     final dir = Directory.systemTemp.createTempSync('zakar-ui');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => tester.runAsync(() => removeTemp(dir)));
     File('${dir.path}/a.pdf').writeAsBytesSync([1, 2, 3]);
     File('${dir.path}/b.exe').writeAsBytesSync([1]);
     UploadPlan? plan;
@@ -233,7 +235,7 @@ void main() {
 
   Future<Directory> album(WidgetTester tester) async {
     final dir = Directory.systemTemp.createTempSync('zakar-photos');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => tester.runAsync(() => removeTemp(dir)));
     await tester.runAsync(() => makeAlbum(dir));
     return dir;
   }

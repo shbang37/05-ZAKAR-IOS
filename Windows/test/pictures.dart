@@ -24,6 +24,19 @@ class FakeNative extends Native {
   }
 }
 
+/// Windows는 쓰는 중인 파일을 지우지 못한다. 뒤에서 하던 저장이 끝날 때까지 다시 해 본다.
+Future<void> removeTemp(Directory dir) async {
+  for (var i = 0; ; i++) {
+    try {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+      return;
+    } on FileSystemException {
+      if (i == 50) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+}
+
 /// 장면(seed)이 같으면 닮은 사진이 된다. detail을 끄면 흐린 사진.
 Future<File> picture(Directory dir, String name, int seed, DateTime taken, {double shift = 0, bool detail = true}) async {
   final recorder = ui.PictureRecorder(), canvas = ui.Canvas(recorder), random = math.Random(seed);
