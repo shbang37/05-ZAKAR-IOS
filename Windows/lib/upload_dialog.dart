@@ -16,16 +16,17 @@ class UploadPlan {
 
 /// 올릴 파일의 행사 이름과 연도를 정한다.
 class UploadDialog extends StatefulWidget {
-  const UploadDialog({super.key, required this.paths, required this.events});
+  const UploadDialog({super.key, required this.paths, required this.events, this.name = ''});
   final List<String> paths;
   final List<ChurchEvent> events;
+  final String name;
 
   @override
   State<UploadDialog> createState() => _UploadDialogState();
 }
 
 class _UploadDialogState extends State<UploadDialog> {
-  final _name = TextEditingController();
+  late final _name = TextEditingController(text: widget.name);
   final _thisYear = DateTime.now().year;
   late int _year = _thisYear;
   FileSelection? _selection;

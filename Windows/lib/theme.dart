@@ -92,3 +92,63 @@ Future<bool> confirm(BuildContext context, {required String title, required Stri
       ),
     ) ??
     false;
+
+/// 한 줄 글자를 묻는다. check가 돌려주는 말은 잘못된 이유다.
+Future<String?> askText(
+  BuildContext context, {
+  required String title, required String label, required String action, String initial = '', String? note,
+  required String? Function(String) check,
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _TextDialog(title: title, label: label, action: action, initial: initial, note: note, check: check),
+);
+
+class _TextDialog extends StatefulWidget {
+  const _TextDialog({required this.title, required this.label, required this.action, required this.initial, this.note, required this.check});
+  final String title, label, action, initial;
+  final String? note;
+  final String? Function(String) check;
+
+  @override
+  State<_TextDialog> createState() => _TextDialogState();
+}
+
+class _TextDialogState extends State<_TextDialog> {
+  late final _text = TextEditingController(text: widget.initial);
+  String? _error;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final error = widget.check(_text.text);
+    error == null ? Navigator.pop(context, _text.text.trim()) : setState(() => _error = error);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: SizedBox(
+      width: 380,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          TextField(
+            controller: _text, autofocus: true, maxLength: 60, onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(labelText: widget.label, counterText: '', errorText: _error),
+          ),
+          if (widget.note != null) Text(widget.note!, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('취소')),
+      FilledButton(onPressed: _submit, child: Text(widget.action)),
+    ],
+  );
+}

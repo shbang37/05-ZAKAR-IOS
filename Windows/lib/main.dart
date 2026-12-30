@@ -2,8 +2,9 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-import 'archive_page.dart';
 import 'auth.dart';
+import 'home_page.dart';
+import 'library.dart';
 import 'login_page.dart';
 import 'theme.dart';
 import 'viewer.dart';
@@ -11,12 +12,14 @@ import 'viewer.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   clearViewCache();
-  runApp(ZakarApp(auth: AuthService()..restore()));
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 300 << 20;
+  runApp(ZakarApp(auth: AuthService()..restore(), library: Library()));
 }
 
 class ZakarApp extends StatefulWidget {
-  const ZakarApp({super.key, required this.auth});
+  const ZakarApp({super.key, required this.auth, required this.library});
   final AuthService auth;
+  final Library library;
 
   @override
   State<ZakarApp> createState() => _ZakarAppState();
@@ -54,10 +57,14 @@ class _ZakarAppState extends State<ZakarApp> {
 
   Future<AppExitResponse> _confirmExit() async {
     final context = _navigator.currentContext;
-    if (!widget.auth.archive.isUploading || context == null) return AppExitResponse.exit;
+    if (!widget.auth.archive.isUploading || context == null) {
+      await widget.library.flush();
+      return AppExitResponse.exit;
+    }
     final quit = await confirm(
       context, title: '아직 올리는 중입니다', message: '지금 끄면 남은 파일은 올라가지 않습니다.', action: '종료',
     );
+    if (quit) await widget.library.flush();
     return quit ? AppExitResponse.exit : AppExitResponse.cancel;
   }
 
@@ -73,7 +80,7 @@ class _ZakarAppState extends State<ZakarApp> {
         AuthState.loading => const Scaffold(body: Center(child: CircularProgressIndicator())),
         AuthState.signedOut => LoginPage(auth: widget.auth),
         AuthState.pending || AuthState.rejected => PendingPage(auth: widget.auth),
-        AuthState.approved => ArchivePage(key: ValueKey(widget.auth.user!.id), auth: widget.auth),
+        AuthState.approved => HomePage(key: ValueKey(widget.auth.user!.id), auth: widget.auth, library: widget.library),
       },
     ),
   );

@@ -163,6 +163,26 @@ class _EventPageState extends State<EventPage> {
     );
   }
 
+  void _open(int index) => showDialog<void>(
+    context: context, useSafeArea: false,
+    builder: (_) => FileViewer(files: List.of(_files), index: index, client: widget.client),
+  );
+
+  Future<void> _menu(int index, Offset at) async {
+    final file = _files[index], several = _selected.length > 1 && _selected.contains(file.id);
+    final targets = several ? {..._selected} : {file.id};
+    final pick = await showMenu<String>(
+      context: context, color: C.elevated, position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
+      items: [
+        const PopupMenuItem(value: 'open', child: Text('크게 보기')),
+        PopupMenuItem(value: 'save', enabled: _saving == null, child: Text('PC에 저장 (${targets.length}개)…')),
+      ],
+    );
+    if (!mounted) return;
+    if (pick == 'open') _open(index);
+    if (pick == 'save') await _save(targets);
+  }
+
   Widget _grid(TextTheme text) {
     if (!_loaded) return const Center(child: CircularProgressIndicator());
     if (_files.isEmpty) return Center(child: Text(_error == null ? '이 행사에는 아직 자료가 없습니다.' : '', style: text.bodySmall));
@@ -178,11 +198,7 @@ class _EventPageState extends State<EventPage> {
         final file = _files[index];
         return FileTile(
           key: ValueKey(file.id), file: file, client: widget.client, selected: _selected.contains(file.id),
-          onTap: () => _tap(file),
-          onOpen: () => showDialog<void>(
-            context: context, useSafeArea: false,
-            builder: (_) => FileViewer(files: List.of(_files), index: index, client: widget.client),
-          ),
+          onTap: () => _tap(file), onOpen: () => _open(index), onMenu: (at) => _menu(index, at),
         );
       },
     );
@@ -190,11 +206,12 @@ class _EventPageState extends State<EventPage> {
 }
 
 class FileTile extends StatefulWidget {
-  const FileTile({super.key, required this.file, required this.client, required this.selected, required this.onTap, required this.onOpen});
+  const FileTile({super.key, required this.file, required this.client, required this.selected, required this.onTap, required this.onOpen, required this.onMenu});
   final ChurchFile file;
   final DriveClient client;
   final bool selected;
   final VoidCallback onTap, onOpen;
+  final void Function(Offset) onMenu;
 
   @override
   State<FileTile> createState() => _FileTileState();
@@ -222,7 +239,7 @@ class _FileTileState extends State<FileTile> {
         clipBehavior: Clip.antiAlias,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
-          onTap: _tap,
+          onTap: _tap, onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
           child: Stack(
             fit: StackFit.expand,
             children: [

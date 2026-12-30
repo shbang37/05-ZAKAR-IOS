@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -8,12 +6,16 @@ import 'archive.dart';
 import 'auth.dart';
 import 'drive_client.dart';
 import 'event_page.dart';
+import 'photo_grid.dart';
 import 'theme.dart';
-import 'upload_dialog.dart';
 
 class ArchivePage extends StatefulWidget {
-  const ArchivePage({super.key, required this.auth});
+  const ArchivePage({super.key, required this.auth, required this.onUpload, this.pickers = const []});
   final AuthService auth;
+  final Future<void> Function(List<String> paths) onUpload;
+
+  /// 정리한 사진과 앨범에서 고르는 단추
+  final List<Widget> pickers;
 
   @override
   State<ArchivePage> createState() => _ArchivePageState();
@@ -21,81 +23,33 @@ class ArchivePage extends StatefulWidget {
 
 class _ArchivePageState extends State<ArchivePage> {
   late final Archive _archive = widget.auth.archive;
-  bool _dropping = false, _dialogOpen = false;
+  bool _dropping = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.auth.canArchive) WidgetsBinding.instance.addPostFrameCallback((_) => _archive.loadEvents());
+    if (widget.auth.canArchive && !_archive.hasLoaded) WidgetsBinding.instance.addPostFrameCallback((_) => _archive.loadEvents());
   }
 
-  Future<void> _start(List<String> paths) async {
-    // 다른 창이나 행사 화면이 떠 있을 때 떨어뜨린 파일은 받지 않는다.
-    if (paths.isEmpty || _dialogOpen || !mounted || ModalRoute.of(context)?.isCurrent != true) return;
-    _dialogOpen = true;
-    final plan = await showDialog<UploadPlan>(
-      context: context, builder: (_) => UploadDialog(paths: paths, events: _archive.events),
-    );
-    _dialogOpen = false;
-    if (plan != null) unawaited(_archive.upload(plan.files, plan.name, plan.year));
-  }
-
-  Future<void> _pickFiles() async => _start([for (final f in await openFiles(confirmButtonText: '선택')) f.path]);
+  Future<void> _pickFiles() async => widget.onUpload([for (final f in await openFiles(confirmButtonText: '선택')) f.path]);
 
   Future<void> _pickFolder() async {
     final path = await getDirectoryPath(confirmButtonText: '폴더 선택');
-    if (path != null) await _start([path]);
-  }
-
-  Future<void> _signOut() async {
-    final ok = await confirm(
-      context, title: '로그아웃할까요?', action: '로그아웃',
-      message: _archive.isUploading ? '지금 올리는 파일까지만 올라가고 나머지는 멈춥니다.' : '다시 쓰려면 로그인해야 합니다.',
-    );
-    if (ok) await widget.auth.signOut();
+    if (path != null) await widget.onUpload([path]);
   }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Scaffold(
-      body: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-            decoration: const BoxDecoration(color: C.card, border: Border(bottom: BorderSide(color: C.hairline))),
-            child: Row(
-              children: [
-                ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.asset('assets/icon.png', width: 32)),
-                const SizedBox(width: 12),
-                Expanded(child: Text('송도청 아카이브', style: text.titleLarge)),
-                Text('${widget.auth.user?.name ?? ''} · ${widget.auth.user?.department ?? ''}', style: text.bodySmall),
-                const SizedBox(width: 8),
-                TextButton(onPressed: _signOut, child: const Text('로그아웃')),
-              ],
-            ),
-          ),
-          Expanded(
-            child: widget.auth.canArchive
-                ? ListenableBuilder(listenable: _archive, builder: (context, _) => _content(text))
-                : _notice(text),
-          ),
-        ],
-      ),
+    if (!widget.auth.canArchive) return _notice;
+    return ListenableBuilder(
+      listenable: _archive,
+      builder: (context, _) => Column(children: [const PageHeader(title: '송도청 아카이브'), Expanded(child: _content(text))]),
     );
   }
 
-  Widget _notice(TextTheme text) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.group_off_outlined, size: 48, color: C.accent),
-        const SizedBox(height: 16),
-        Text('송도청 전용 아카이브입니다', style: text.titleLarge),
-        const SizedBox(height: 6),
-        Text('부서가 송도청인 승인된 사용자만 올리고 볼 수 있습니다.', style: text.bodySmall),
-      ],
-    ),
+  static const _notice = EmptyNotice(
+    icon: Icons.group_off_outlined, title: '송도청 전용 아카이브입니다', note: '부서가 송도청인 승인된 사용자만 올리고 볼 수 있습니다.',
   );
 
   Widget _content(TextTheme text) => SingleChildScrollView(
@@ -121,7 +75,7 @@ class _ArchivePageState extends State<ArchivePage> {
     onDragExited: (_) => setState(() => _dropping = false),
     onDragDone: (details) {
       setState(() => _dropping = false);
-      _start([for (final f in details.files) f.path]);
+      widget.onUpload([for (final f in details.files) f.path]);
     },
     child: CardBox(
       highlighted: _dropping,
@@ -135,10 +89,11 @@ class _ArchivePageState extends State<ArchivePage> {
           Text('원본 화질로 연도와 행사별 폴더에 저장됩니다.', style: text.bodySmall),
           const SizedBox(height: 18),
           Wrap(
-            spacing: 10, runSpacing: 10,
+            spacing: 10, runSpacing: 10, alignment: WrapAlignment.center,
             children: [
               FilledButton(onPressed: _pickFiles, child: const Text('파일 선택')),
               OutlinedButton(onPressed: _pickFolder, child: const Text('폴더 선택')),
+              ...widget.pickers,
             ],
           ),
           const SizedBox(height: 8),

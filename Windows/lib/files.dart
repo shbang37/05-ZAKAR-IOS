@@ -81,7 +81,7 @@ Future<DateTime?> takenDate(File file) async {
   final type = contentTypeOf(file.path);
   try {
     if (type.startsWith('image/')) {
-      final text = (await readExifFromFile(file))['EXIF DateTimeOriginal']?.printable;
+      final text = (await readExifFromFile(file, details: false))['EXIF DateTimeOriginal']?.printable;
       final m = RegExp(r'^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)').firstMatch(text ?? '');
       if (m == null) return null;
       final n = [for (var i = 1; i <= 6; i++) int.parse(m[i]!)];
