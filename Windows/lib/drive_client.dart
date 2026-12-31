@@ -15,10 +15,13 @@ class ChurchEvent {
 }
 
 class ChurchFile {
-  ChurchFile({required this.id, required this.name, required this.contentType, required this.size, required this.hasThumbnail});
+  ChurchFile({required this.id, required this.name, required this.contentType, required this.size, required this.hasThumbnail, this.canDelete = false});
   final String id, name, contentType;
   final int size;
   final bool hasThumbnail;
+
+  /// 올린 사람과 관리자만 true
+  final bool canDelete;
   bool get isVideo => contentType.startsWith('video/');
   bool get isImage => contentType.startsWith('image/');
 
@@ -27,6 +30,7 @@ class ChurchFile {
 
   static ChurchFile fromJson(Map<String, dynamic> j) => ChurchFile(
     id: j['id'], name: j['name'], contentType: j['contentType'], size: j['size'], hasThumbnail: j['hasThumbnail'],
+    canDelete: j['canDelete'] == true,
   );
 }
 
@@ -45,6 +49,25 @@ class DriveClient {
   Future<(List<ChurchFile>, String?)> files(String eventId, {String? pageToken}) async {
     final json = await _json('GET', '/files', query: {'eventId': eventId, 'pageToken': ?pageToken});
     return ([for (final f in json['files'] as List) ChurchFile.fromJson(f)], json['nextPageToken'] as String?);
+  }
+
+  static const deleteNotice = '송도청 모두에게서 사라집니다. 30일 안에는 관리자가 드라이브 휴지통에서 되살릴 수 있습니다.';
+
+  /// 드라이브 휴지통으로 보낸다. 하나라도 실패하면 거기서 멈추고, 지운 것과 이유를 함께 알려 준다.
+  Future<(Set<String>, String?)> delete(List<ChurchFile> files) async {
+    final deleted = <String>{};
+    for (final file in files) {
+      try {
+        await _json('DELETE', '/files/${file.id}');
+      } on AppError catch (e) {
+        // 404는 다른 사람이 먼저 지운 것
+        if (e.status != 404) return (deleted, '${files.length}개 가운데 ${deleted.length}개를 지웠습니다.\n${describe(e)}');
+      } catch (e) {
+        return (deleted, '${files.length}개 가운데 ${deleted.length}개를 지웠습니다.\n${describe(e)}');
+      }
+      deleted.add(file.id);
+    }
+    return (deleted, null);
   }
 
   Future<Uint8List> thumbnail(String fileId) async {

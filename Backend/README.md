@@ -11,6 +11,7 @@
 | `POST /uploads` | 원본을 구글에 직접 올릴 일회용 주소 발급 |
 | `GET /files?eventId=` | 행사 안의 자료 목록 |
 | `GET /files/:id/thumbnail`, `/content` | 미리보기, 원본 |
+| `DELETE /files/:id` | 드라이브 휴지통으로 보내기 (올린 사람과 관리자만) |
 
 - 구글 권한은 `drive.file`이다. ZAKAR가 만든 파일만 다룰 수 있고, 드라이브에서 직접 넣은 파일은 앱에 보이지 않는다.
 - 사진 폴더가 링크 공개 상태면 업로드를 거절한다 (`folder_public`).

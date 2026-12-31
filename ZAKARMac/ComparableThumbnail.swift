@@ -15,6 +15,7 @@ struct ComparableThumbnail: View {
     let isKept: Bool
     let isFavorite: Bool
     var isInTrash: Bool = false
+    var isFocused: Bool = false
     let onToggle: () -> Void
     let onMakeRepresentative: () -> Void
 
@@ -123,6 +124,14 @@ struct ComparableThumbnail: View {
             }
         }
         .frame(width: size, height: size)
+        // 키보드 포커스 링 (골드 대표/선택과 구분되는 흰 링)
+        .overlay {
+            if isFocused {
+                RoundedRectangle(cornerRadius: 17)
+                    .strokeBorder(AppTheme.textPrimary, lineWidth: 2)
+                    .padding(-3)
+            }
+        }
         .contentShape(RoundedRectangle(cornerRadius: 14))
         .onTapGesture { onToggle() }
     }

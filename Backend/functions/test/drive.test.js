@@ -39,3 +39,11 @@ test('드라이브 오류를 구분하고 비밀 정보를 드러내지 않는�
 });
 
 test('검색어의 따옴표를 처리한다', () => assert.equal(escapeQuery("a'b\\c"), "a\\'b\\\\c"));
+
+test('지우기는 영구 삭제가 아니라 휴지통으로 보낸다', async () => {
+  const { drive, calls } = client(() => Response.json({ id: 'x' }));
+  await drive.trash('file-1');
+  assert.equal(calls[1].init.method, 'PATCH');
+  assert.match(calls[1].url, /\/files\/file-1\?/);
+  assert.deepEqual(JSON.parse(calls[1].init.body), { trashed: true });
+});

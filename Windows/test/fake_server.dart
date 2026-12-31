@@ -96,6 +96,12 @@ class FakeServer {
       uploads[id] = body;
       return send(200, {'uploadUrl': '$url/put/$id'});
     }
+    if (q.method == 'DELETE') {
+      final id = q.uri.pathSegments.last;
+      if (mode == 'nodelete') return send(502, {'message': '드라이브가 응답하지 않습니다.'});
+      files = [for (final f in files) if (f['id'] != id) f];
+      return send(200, {'deleted': true});
+    }
     if (path == '/drive/files') {
       final second = q.uri.queryParameters['pageToken'] != null;
       return send(200, {'files': mode == 'paged' ? [files[second ? 1 : 0]] : files, 'nextPageToken': mode == 'paged' && !second ? 'p2' : null});

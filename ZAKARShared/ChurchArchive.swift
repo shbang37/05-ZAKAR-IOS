@@ -65,7 +65,7 @@ final class ChurchArchive: ObservableObject {
     /// 서버가 받는 행사 이름의 최대 글자 수
     static let maxEventName = 60
     /// 올리기 전 화면에 늘 보여 준다 (모든 플랫폼이 같은 문장).
-    static let sharingNotice = "송도청 사용자 모두가 볼 수 있습니다. 앱에서는 지울 수 없으니, 잘못 올렸으면 관리자에게 알려 주세요."
+    static let sharingNotice = "송도청 사용자 모두가 볼 수 있습니다. 잘못 올린 자료는 올린 사람과 관리자가 행사별 자료에서 지울 수 있습니다."
 
     static func folderPreview(eventName: String, year: Int) -> String {
         "송도청 드라이브 / ZAKAR 사진 / \(String(year)) / \(eventName.isEmpty ? "행사 이름" : eventName)"

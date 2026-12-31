@@ -200,6 +200,7 @@ private struct MacEventFilesView: View {
     @State private var nextPageToken: String?
     @State private var isLoading = false
     @State private var hasLoaded = false
+    @State private var deleting: [ChurchFile] = []
     @State private var selection: Set<String> = []
     @State private var openingID: String?
     @State private var preview: URL?
@@ -233,6 +234,26 @@ private struct MacEventFilesView: View {
         .alert("자료를 처리하지 못했습니다", isPresented: Binding(
             get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
         )) { Button("확인", role: .cancel) {} } message: { Text(errorMessage ?? "") }
+        .alert("\(deleting.count)개를 지울까요?", isPresented: Binding(
+            get: { !deleting.isEmpty }, set: { if !$0 { deleting = [] } }
+        )) {
+            let targets = deleting
+            Button("지우기", role: .destructive) { Task { await delete(targets) } }
+            Button("취소", role: .cancel) {}
+        } message: { Text(ChurchDriveClient.deleteNotice) }
+    }
+
+    /// 고른 자료 가운데 지울 수 있는 것 (올린 사람과 관리자만)
+    private var deletable: [ChurchFile] { files.filter { selection.contains($0.id) && $0.canDelete == true } }
+
+    private func delete(_ targets: [ChurchFile]) async {
+        guard saveProgress == nil else { return }
+        saveProgress = "지우는 중…"
+        defer { saveProgress = nil }
+        let result = await client.delete(targets)
+        files.removeAll { result.deleted.contains($0.id) }
+        selection.subtract(result.deleted)
+        if let failure = result.failure { errorMessage = failure } else { appState.showToast("\(targets.count)개를 지웠습니다") }
     }
 
     private var header: some View {
@@ -248,6 +269,11 @@ private struct MacEventFilesView: View {
             } else {
                 Button { Task { await reload() } } label: { Label("새로고침", systemImage: "arrow.clockwise") }
                     .disabled(isLoading)
+                if !selection.isEmpty {
+                    Button("\(deletable.count)개 지우기…") { deleting = deletable }
+                        .disabled(deletable.isEmpty)
+                        .help("올린 사람과 관리자만 지울 수 있습니다")
+                }
                 Button(selection.isEmpty ? "모두 저장…" : "\(selection.count)개 저장…") {
                     let chosen = selection
                     Task { await save(onlyIDs: chosen.isEmpty ? nil : chosen) }
@@ -278,6 +304,11 @@ private struct MacEventFilesView: View {
             .contextMenu {
                 Button("열기") { Task { await open(file) } }
                 Button("저장…") { Task { await save(onlyIDs: [file.id]) } }.disabled(saveProgress != nil)
+                if file.canDelete == true {
+                    Divider()
+                    let targets = isSelected ? deletable : [file]
+                    Button("\(targets.count)개 지우기…", role: .destructive) { deleting = targets }.disabled(saveProgress != nil)
+                }
             }
             .help("\(file.name)\n더블클릭하면 크게 봅니다")
             .accessibilityElement(children: .ignore)

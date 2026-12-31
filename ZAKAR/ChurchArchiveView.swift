@@ -299,7 +299,13 @@ private struct ChurchEventView: View {
     @State private var openingID: String?
     @State private var preview: URL?
     @State private var errorMessage: String?
+    @State private var errorTitle = "자료를 열지 못했습니다"
+    @State private var isSelecting = false
+    @State private var selection: Set<String> = []
+    @State private var confirmsDelete = false
+    @State private var isDeleting = false
 
+    private var canSelect: Bool { files.contains { $0.canDelete == true } }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 3)
 
     var body: some View {
@@ -308,11 +314,18 @@ private struct ChurchEventView: View {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 3) {
                     ForEach(files) { file in
-                        Button { Task { await open(file) } } label: {
+                        Button {
+                            if isSelecting { selection.formSymmetricDifference([file.id]) } else { Task { await open(file) } }
+                        } label: {
                             ChurchThumbnail(file: file, client: client, isOpening: openingID == file.id)
+                                .opacity(isSelecting && file.canDelete != true ? 0.35 : 1)
+                                .overlay(alignment: .topTrailing) {
+                                    if isSelecting && file.canDelete == true { selectionMark(selection.contains(file.id)) }
+                                }
                         }
-                        .disabled(openingID != nil)
+                        .disabled(openingID != nil || isDeleting || (isSelecting && file.canDelete != true))
                         .accessibilityLabel(file.name)
+                        .accessibilityAddTraits(selection.contains(file.id) ? .isSelected : [])
                     }
                     if nextPageToken != nil {
                         ProgressView().tint(AppTheme.accent).frame(height: 80).task { await loadMore() }
@@ -332,18 +345,77 @@ private struct ChurchEventView: View {
         }
         .navigationTitle(event.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if canSelect || isSelecting {
+                Button(isSelecting ? "취소" : "선택") {
+                    isSelecting.toggle()
+                    selection = []
+                }
+                .disabled(isDeleting)
+            }
+        }
+        .safeAreaInset(edge: .bottom) { if isSelecting { deleteBar } }
+        .alert("\(selection.count)개를 지울까요?", isPresented: $confirmsDelete) {
+            Button("지우기", role: .destructive) { Task { await deleteSelected() } }
+            Button("취소", role: .cancel) {}
+        } message: {
+            Text(ChurchDriveClient.deleteNotice)
+        }
         .task { if !hasLoaded { await reload() } }
         // 시스템 미리보기: 크게 보기와 공유·저장을 함께 제공한다.
         .quickLookPreview($preview)
         .onChange(of: preview) { old, new in
             if new == nil, let old { try? FileManager.default.removeItem(at: old.deletingLastPathComponent()) }
         }
-        .alert("자료를 열지 못했습니다", isPresented: Binding(
+        .alert(errorTitle, isPresented: Binding(
             get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
         )) {
             Button("확인", role: .cancel) {}
         } message: {
             Text(errorMessage ?? "")
+        }
+    }
+
+    private func selectionMark(_ isOn: Bool) -> some View {
+        Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+            .font(.title3)
+            .foregroundStyle(isOn ? AppTheme.onAccent : .white, isOn ? AppTheme.accent : .white)
+            .shadow(radius: 2)
+            .padding(6)
+    }
+
+    private var deleteBar: some View {
+        VStack(spacing: 8) {
+            Text("내가 올린 자료만 고를 수 있습니다. 관리자는 모두 고를 수 있습니다.")
+                .font(AppTheme.Typography.caption)
+                .foregroundStyle(AppTheme.textSecondary)
+            Button { confirmsDelete = true } label: {
+                Group {
+                    if isDeleting { ProgressView().tint(AppTheme.textPrimary) }
+                    else { Text(selection.isEmpty ? "지울 자료를 고르세요" : "\(selection.count)개 지우기") }
+                }
+                .font(AppTheme.Typography.body.weight(.semibold))
+                .foregroundStyle(selection.isEmpty ? AppTheme.textSecondary : AppTheme.destructive)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(AppTheme.elevated, in: RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
+            }
+            .disabled(selection.isEmpty || isDeleting)
+        }
+        .padding(16)
+        .background(AppTheme.background)
+    }
+
+    private func deleteSelected() async {
+        isDeleting = true
+        defer { isDeleting = false }
+        let result = await client.delete(files.filter { selection.contains($0.id) })
+        files.removeAll { result.deleted.contains($0.id) }
+        selection.subtract(result.deleted)
+        if let failure = result.failure {
+            errorTitle = "모두 지우지 못했습니다"
+            errorMessage = failure
+        } else {
+            isSelecting = false
         }
     }
 
@@ -369,6 +441,7 @@ private struct ChurchEventView: View {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
             nextPageToken = nil  // 같은 요청을 끝없이 되풀이하지 않는다. 당겨서 새로고침하면 다시 시작한다.
+            errorTitle = "자료를 열지 못했습니다"
             errorMessage = error.localizedDescription
         }
     }
@@ -379,6 +452,7 @@ private struct ChurchEventView: View {
         do {
             preview = try await client.download(file)
         } catch {
+            errorTitle = "자료를 열지 못했습니다"
             errorMessage = error.localizedDescription
         }
     }

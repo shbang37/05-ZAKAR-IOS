@@ -123,7 +123,7 @@ class _UploadDialogState extends State<UploadDialog> {
                 ),
               ),
             Text(Archive.folderPreview(_trimmed, _year), style: small),
-            const Text('송도청 사용자 모두가 볼 수 있습니다. 앱에서는 지울 수 없으니, 잘못 올렸으면 관리자에게 알려 주세요.'),
+            const Text('송도청 사용자 모두가 볼 수 있습니다. 잘못 올린 자료는 올린 사람과 관리자가 행사별 자료에서 지울 수 있습니다.'),
           ],
         ),
       ),

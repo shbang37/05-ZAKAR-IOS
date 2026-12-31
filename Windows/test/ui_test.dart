@@ -204,6 +204,37 @@ void main() {
     expect(find.byType(FileViewer), findsNothing);
   });
 
+  uiTest('내가 올린 자료만 골라 지우고, 실패하면 남는다', (tester) async {
+    await start(tester, size: const Size(640, 480));
+    server.files.firstWhere((f) => f['name'] == 'IMG_0012.HEIC')['canDelete'] = true;
+    await tester.scrollUntilVisible(find.text('여름 수련회'), 200, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('여름 수련회'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('단체사진.jpg'));
+    await tester.pump();
+    expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, '0개 지우기')).onPressed, isNull);
+    await tester.tap(find.byTooltip('IMG_0012.HEIC'));
+    await tester.pump();
+    server.mode = 'nodelete';
+    await tester.tap(find.text('1개 지우기'));
+    await settle(tester);
+    expect(find.text('1개를 지울까요?'), findsOneWidget);
+    await shot('6-delete');
+    await tester.tap(find.widgetWithText(TextButton, '지우기'));
+    await settle(tester);
+    expect(find.text('모두 지우지 못했습니다'), findsOneWidget);
+    await tester.tap(find.text('확인'));
+    await settle(tester);
+    expect(find.byTooltip('IMG_0012.HEIC'), findsOneWidget);
+    server.mode = 'ok';
+    await tester.tap(find.text('1개 지우기'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(TextButton, '지우기'));
+    await settle(tester);
+    expect(find.byTooltip('IMG_0012.HEIC'), findsNothing);
+    expect(find.byTooltip('단체사진.jpg'), findsOneWidget);
+  });
+
   uiTest('Windows에서 글자를 크게 써도 넘치지 않는다', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

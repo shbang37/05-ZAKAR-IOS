@@ -9,6 +9,8 @@ const users = {
   pending: { status: 'pending', department: '송도청', role: 'member' },
   middle: { status: 'approved', department: '미들청', role: 'member' },
   admin: { status: 'approved', role: 'admin' },
+  leader: { status: 'approved', department: '송도청', role: 'member' },
+  chief: { status: 'approved', department: '송도청', role: 'admin' },
 };
 
 class FakeDrive {
@@ -29,6 +31,7 @@ class FakeDrive {
       && (parent ? f.parents?.[0] === parent : f.appProperties.kind === 'event') && (name === undefined || f.name === name)) };
   }
   async startUpload(u) { this.uploads.push(u); return 'https://upload.example/session'; }
+  async trash(id) { this.files.get(id).trashed = true; }
   async thumbnail() { return new Response('thumb', { headers: { 'content-type': 'image/jpeg' } }); }
   async content(id, range) {
     return range ? new Response('ell', { status: 206, headers: { 'content-range': 'bytes 1-3/5' } }) : new Response('hello');
@@ -77,7 +80,7 @@ const photo = (eventId, extra) => ({ eventId, filename: 'IMG_1.HEIC', contentTyp
 
 test('승인된 송도청 사용자만 모든 주소를 쓸 수 있다', async () => {
   const paths = [['GET', '/events'], ['POST', '/events'], ['GET', '/files'], ['POST', '/uploads'],
-    ['GET', '/files/abcdefghijkl/content'], ['GET', '/files/abcdefghijkl/thumbnail']];
+    ['GET', '/files/abcdefghijkl/content'], ['GET', '/files/abcdefghijkl/thumbnail'], ['DELETE', '/files/abcdefghijkl']];
   for (const [method, path] of paths) {
     for (const [as, status] of [[null, 401], ['forged', 401], ['ghost', 403], ['pending', 403], ['middle', 403], ['admin', 403]]) {
       const res = await call(path, { as, method, body: method === 'POST' ? { department: '송도청' } : undefined });
@@ -168,4 +171,29 @@ test('사진을 보고 내려받을 수 있고 다른 부서 자료는 숨긴다
   assert.deepEqual([part.status, part.headers.get('content-range')], [206, 'bytes 1-3/5']);
   assert.equal(await (await call('/files/file-of-songdo/thumbnail')).text(), 'thumb');
   assert.equal((await call('/files/file-of-middle/content')).status, 404);
+});
+
+test('올린 사람과 관리자만 지울 수 있고, 지운 자료는 휴지통으로 간다', async () => {
+  const e = await newEvent();
+  const add = (id, extra) => drive.add({ id, name: `${id}.jpg`, mimeType: 'image/jpeg', parents: [e.id],
+    appProperties: { kind: 'file', department: 'songdo', uploader: 'songdo', ...extra } });
+  add('photo-of-songdo-1'); add('photo-of-songdo-2'); add('photo-no-uploader', { uploader: undefined });
+  add('photo-of-middle', { department: 'middle' });
+  const list = async (as) => Object.fromEntries((await (await call(`/files?eventId=${e.id}`, { as })).json()).files.map((f) => [f.id, f.canDelete]));
+  const remove = async (id, as) => (await call(`/files/${id}`, { method: 'DELETE', as })).status;
+
+  assert.equal((await list('songdo'))['photo-of-songdo-1'], true);
+  assert.deepEqual([(await list('songdo'))['photo-no-uploader'], (await list('leader'))['photo-of-songdo-1']], [false, false]);
+  assert.deepEqual([(await list('chief'))['photo-of-songdo-1'], (await list('chief'))['photo-no-uploader']], [true, true]);
+
+  assert.equal(await remove('photo-of-songdo-1', 'leader'), 403);
+  assert.equal(await remove('photo-no-uploader', 'songdo'), 403);
+  assert.equal(drive.files.get('photo-of-songdo-1').trashed, false);
+  assert.equal(await remove('photo-of-songdo-1', 'songdo'), 200);
+  assert.equal(drive.files.get('photo-of-songdo-1').trashed, true);
+  assert.equal(await remove('photo-of-songdo-1', 'songdo'), 404);
+  assert.equal(await remove('photo-of-songdo-2', 'chief'), 200);
+  assert.equal(await remove('photo-of-middle', 'chief'), 404);
+  assert.equal(await remove(e.id, 'chief'), 404);
+  assert.equal(drive.files.get(e.id).trashed, false);
 });

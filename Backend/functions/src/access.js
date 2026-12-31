@@ -23,5 +23,5 @@ export async function authorize(authorization, { verifyToken, getUser }) {
   if (!department) {
     throw new ApiError(403, 'wrong_department', '송도청 사용자만 사용할 수 있습니다.');
   }
-  return { uid, department };
+  return { uid, department, isAdmin: user.role === 'admin' };
 }

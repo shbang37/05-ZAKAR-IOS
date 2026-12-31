@@ -107,6 +107,11 @@ export class DriveClient {
     return url;
   }
 
+  /** 드라이브 휴지통으로 보낸다. 30일 안에는 드라이브에서 되살릴 수 있다. */
+  async trash(id) {
+    await this.#send(`${API}/files/${id}?fields=id`, this.#json('PATCH', { trashed: true }));
+  }
+
   thumbnail(link) {
     return this.#send(link.replace(/=s\d+$/, '=s480'));
   }

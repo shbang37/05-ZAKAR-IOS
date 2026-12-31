@@ -239,17 +239,10 @@ struct GroupCompareView: View {
             isKept: decision.isKept(asset),
             isFavorite: appState.isFavorite(asset.localIdentifier),
             isInTrash: trashIDs.contains(asset.localIdentifier),
+            isFocused: index == focusedIndex,
             onToggle: { focusedIndex = index; session.toggleKeep(asset, undoManager: undoManager) },
             onMakeRepresentative: { session.setRepresentative(asset, undoManager: undoManager) }
         )
-        // 키보드 포커스 링 (골드 대표/선택과 구분되는 흰 링)
-        .overlay {
-            if index == focusedIndex {
-                RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(AppTheme.textPrimary, lineWidth: 2)
-                    .padding(-3)
-            }
-        }
         .reportCardFrame(id: asset.localIdentifier, to: flyController)   // 흡입 시작 위치
     }
 

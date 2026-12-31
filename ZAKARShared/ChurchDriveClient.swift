@@ -20,6 +20,8 @@ nonisolated struct ChurchFile: Codable, Identifiable, Hashable, Sendable {
     let takenAt: String?
     let uploadedAt: String
     let hasThumbnail: Bool
+    /// 올린 사람과 관리자만 true (예전 서버는 보내지 않는다)
+    let canDelete: Bool?
 
     var isVideo: Bool { contentType.hasPrefix("video/") }
 }
@@ -89,6 +91,25 @@ nonisolated struct ChurchDriveClient: Sendable {
         return target
     }
 
+    static let deleteNotice = "송도청 모두에게서 사라집니다. 30일 안에는 관리자가 드라이브 휴지통에서 되살릴 수 있습니다."
+
+    /// 드라이브 휴지통으로 보낸다. 하나라도 실패하면 거기서 멈추고, 지운 것과 이유를 함께 알려 준다.
+    func delete(_ files: [ChurchFile]) async -> (deleted: Set<String>, failure: String?) {
+        struct Body: Decodable {}
+        var deleted: Set<String> = []
+        for file in files {
+            do {
+                _ = try await json("files/\(file.id)", method: "DELETE", as: Body.self)
+            } catch let error as ChurchDriveError where error.status == 404 {
+                // 다른 사람이 먼저 지웠다
+            } catch {
+                return (deleted, "\(files.count)개 가운데 \(deleted.count)개를 지웠습니다.\n\(error.localizedDescription)")
+            }
+            deleted.insert(file.id)
+        }
+        return (deleted, nil)
+    }
+
     /// 서버에서 일회용 주소를 받아 원본 파일을 구글에 직접 올린다.
     func upload(
         fileURL: URL, name: String, contentType: String, takenAt: Date?, eventID: String,
@@ -127,9 +148,10 @@ nonisolated struct ChurchDriveClient: Sendable {
     }
 
     private func json<T: Decodable>(
-        _ path: String, query: [URLQueryItem] = [], post body: (any Encodable)? = nil, as type: T.Type
+        _ path: String, query: [URLQueryItem] = [], method: String = "GET", post body: (any Encodable)? = nil, as type: T.Type
     ) async throws -> T {
         var request = try await request(path, query: query)
+        request.httpMethod = method
         if let body {
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")

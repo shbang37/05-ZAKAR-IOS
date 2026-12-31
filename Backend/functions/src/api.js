@@ -20,9 +20,12 @@ function cleanName(value, label, max) {
 }
 
 const toEvent = (f) => ({ id: f.id, name: f.name, year: Number(f.appProperties.year) });
-const toFile = (f) => ({
+/** 올린 사람과 관리자만 지울 수 있다. */
+const canDelete = (f, user) => user.isAdmin || f.appProperties?.uploader === user.uid;
+const toFile = (f, user) => ({
   id: f.id, name: f.name, contentType: f.mimeType, size: Number(f.size ?? 0),
   takenAt: f.appProperties?.takenAt ?? null, uploadedAt: f.createdTime, hasThumbnail: Boolean(f.thumbnailLink),
+  canDelete: canDelete(f, user),
 });
 
 export function createApi({ verifyToken, getUser, store, drive, rootFolderId, now = () => new Date() }) {
@@ -80,7 +83,7 @@ export function createApi({ verifyToken, getUser, store, drive, rootFolderId, no
     });
     const existing = same.files.find((f) => Number(f.size) === size
       && (f.appProperties?.takenAt ?? null) === (takenAt?.toISOString() ?? null));
-    if (existing) return { file: toFile(existing), uploadUrl: null };
+    if (existing) return { file: toFile(existing, user), uploadUrl: null };
 
     const uploadUrl = await drive.startUpload({
       name, parent: event.id, contentType, size,
@@ -112,7 +115,17 @@ export function createApi({ verifyToken, getUser, store, drive, rootFolderId, no
       query: `'${event.id}' in parents and trashed=false`, orderBy: 'name',
       pageToken: typeof query.pageToken === 'string' ? query.pageToken : undefined,
     });
-    return { files: page.files.map(toFile), nextPageToken: page.nextPageToken ?? null };
+    return { files: page.files.map((f) => toFile(f, user)), nextPageToken: page.nextPageToken ?? null };
+  }
+
+  async function deleteFile(user, id) {
+    const file = await owned(id, 'file', user);
+    if (!canDelete(file, user)) {
+      throw new ApiError(403, 'not_uploader', '올린 사람과 관리자만 지울 수 있습니다.');
+    }
+    await drive.trash(file.id);
+    console.info('file trashed', file.id, 'by', user.uid);
+    return { deleted: true };
   }
 
   async function sendStream(res, upstream, headers) {
@@ -151,7 +164,9 @@ export function createApi({ verifyToken, getUser, store, drive, rootFolderId, no
       if (file) return await sendContent(user, file[1], req.headers.range, res);
 
       let result;
-      if (route === 'GET /events') result = await listEvents(user);
+      const removal = /^DELETE \/files\/([\w-]+)$/.exec(route);
+      if (removal) result = await deleteFile(user, removal[1]);
+      else if (route === 'GET /events') result = await listEvents(user);
       else if (route === 'POST /events') result = await createEvent(user, body);
       else if (route === 'GET /files') result = await listFiles(user, req.query);
       else if (route === 'POST /uploads') result = await createUpload(user, body);

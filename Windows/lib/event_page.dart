@@ -70,6 +70,40 @@ class _EventPageState extends State<EventPage> {
     _selected.add(file.id);
   });
 
+  /// 고른 자료 가운데 지울 수 있는 것 (올린 사람과 관리자만)
+  List<ChurchFile> _deletable(Set<String> ids) => [for (final f in _files) if (ids.contains(f.id) && f.canDelete) f];
+
+  Future<void> _delete(List<ChurchFile> targets) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${targets.length}개를 지울까요?'),
+        content: const Text(DriveClient.deleteNotice),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('취소')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: C.destructive),
+            onPressed: () => Navigator.pop(context, true), child: const Text('지우기'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted || _saving != null) return;
+    setState(() => _saving = '지우는 중…');
+    final (deleted, failure) = await widget.client.delete(targets);
+    if (!mounted) return;
+    setState(() {
+      _saving = null;
+      _files.removeWhere((f) => deleted.contains(f.id));
+      _selected.removeAll(deleted);
+    });
+    if (failure == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${deleted.length}개를 지웠습니다')));
+    } else {
+      await showError(context, '모두 지우지 못했습니다', failure);
+    }
+  }
+
   Future<void> _save(Set<String> ids) async {
     final path = await getDirectoryPath(confirmButtonText: '여기에 저장');
     if (path == null || !mounted || _saving != null) return;
@@ -141,6 +175,16 @@ class _EventPageState extends State<EventPage> {
                       icon: const Icon(Icons.refresh, size: 18), label: const Text('새로고침'),
                     ),
                     const SizedBox(width: 8),
+                    if (_selected.isNotEmpty) ...[
+                      Tooltip(
+                        message: '올린 사람과 관리자만 지울 수 있습니다',
+                        child: OutlinedButton(
+                          onPressed: _deletable(_selected).isEmpty ? null : () => _delete(_deletable(_selected)),
+                          child: Text('${_deletable(_selected).length}개 지우기'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     FilledButton(
                       onPressed: _files.isEmpty ? null : () => _save({..._selected}),
                       child: Text(_selected.isEmpty ? '모두 저장' : '${_selected.length}개 저장'),
@@ -171,16 +215,20 @@ class _EventPageState extends State<EventPage> {
   Future<void> _menu(int index, Offset at) async {
     final file = _files[index], several = _selected.length > 1 && _selected.contains(file.id);
     final targets = several ? {..._selected} : {file.id};
+    final deletable = _deletable(targets);
     final pick = await showMenu<String>(
       context: context, color: C.elevated, position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
       items: [
         const PopupMenuItem(value: 'open', child: Text('크게 보기')),
         PopupMenuItem(value: 'save', enabled: _saving == null, child: Text('PC에 저장 (${targets.length}개)…')),
+        if (deletable.isNotEmpty)
+          PopupMenuItem(value: 'delete', enabled: _saving == null, child: Text('지우기 (${deletable.length}개)…', style: const TextStyle(color: C.destructive))),
       ],
     );
     if (!mounted) return;
     if (pick == 'open') _open(index);
     if (pick == 'save') await _save(targets);
+    if (pick == 'delete') await _delete(deletable);
   }
 
   Widget _grid(TextTheme text) {
