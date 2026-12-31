@@ -116,13 +116,15 @@ struct MacArchiveView: View {
                 Text("\(archive.doneCount) / \(archive.queue.count)").font(.callout.monospacedDigit()).foregroundStyle(AppTheme.accent)
             }
             ProgressView(value: archive.queue.reduce(0) { $0 + $1.progress }, total: Double(archive.queue.count)).tint(AppTheme.accent)
-            if let current = archive.queue.first(where: { $0.status == .uploading }) {
+            ForEach(archive.queue.filter { $0.status == .uploading }) { current in
                 HStack {
                     Text(current.name).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     Text(current.progress, format: .percent.precision(.fractionLength(0))).monospacedDigit()
                 }
                 .font(.callout).foregroundStyle(AppTheme.textSecondary)
+            }
+            if archive.isUploading {
                 Text("다른 화면을 써도 계속 올라갑니다. Mac 덮개는 열어 두세요.").font(.caption).foregroundStyle(AppTheme.textTertiary)
             }
             ForEach(failures.prefix(5), id: \.id) { failure in

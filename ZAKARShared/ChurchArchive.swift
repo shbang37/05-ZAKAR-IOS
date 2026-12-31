@@ -26,6 +26,15 @@ final class ChurchArchive: ObservableObject {
         var name: String
         var progress = 0.0
         var status = Status.waiting
+
+        var eventKey: String { "\(year)/\(eventName)" }
+        /// 같은 행사에 올리는 같은 파일이면 같은 값
+        var fileKey: String {
+            switch source {
+            case .asset(let asset): "\(eventKey)/\(asset.localIdentifier)"
+            case .document(let url): "\(eventKey)/\(url.path)"
+            }
+        }
     }
 
     @Published private(set) var queue: [Item] = []
@@ -114,41 +123,79 @@ final class ChurchArchive: ObservableObject {
         queue.removeAll { $0.status == .done }
     }
 
-    /// 한 번에 하나씩 올린다. 올리는 중에 추가된 항목도 이어서 처리한다.
-    private func run() async {
-        guard !isUploading else { return }
-        isUploading = true
-        defer { isUploading = false }
-        errorMessage = nil
-        var eventIDs: [String: String] = [:]
+    /// 동시에 올리는 파일 수 (모든 플랫폼이 같다). 더 늘리면 큰 영상에서 느린 회선이 끊긴다.
+    private static let parallelUploads = 3
+    /// 연결이 잠깐 끊기거나 앱이 멈췄다 돌아온 것으로 실패하지 않게 다시 해 보는 간격
+    private static let retryDelays: [Duration] = [.seconds(3), .seconds(10)]
+    private var workers = 0
+    private var inFlight: Set<String> = []
+    private var eventIDs: [String: Task<String, Error>] = [:]
 
-        while let item = queue.first(where: { $0.status == .waiting }) {
+    /// 여러 개를 함께 올린다. 올리는 중에 추가된 항목도 이어서 처리한다.
+    private func run() async {
+        if workers == 0 {
+            isUploading = true
+            errorMessage = nil
+            eventIDs = [:]
+        }
+        let added = Self.parallelUploads - workers
+        guard added > 0 else { return }
+        workers += added
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<added { group.addTask { await self.work() } }
+        }
+    }
+
+    private func work() async {
+        // 같은 파일을 두 번 고른 경우 동시에 올리면 서버가 중복을 알아채지 못한다. 앞의 것이 끝난 뒤 올린다.
+        while let item = queue.first(where: { $0.status == .waiting && !inFlight.contains($0.fileKey) }) {
+            inFlight.insert(item.fileKey)
             update(item.id) { $0.status = .uploading }
             do {
-                let key = "\(item.year)/\(item.eventName)"
-                let eventID: String
-                if let known = eventIDs[key] {
-                    eventID = known
-                } else {
-                    eventID = try await client.createEvent(name: item.eventName, year: item.year).id
-                    eventIDs[key] = eventID
-                }
-                try await upload(item, to: eventID)
+                try await upload(item)
                 update(item.id) { $0.status = .done; $0.progress = 1 }
             } catch {
                 update(item.id) { $0.status = .failed(error.localizedDescription) }
-                if (error as? ChurchDriveError)?.stopsQueue == true {
+                if (error as? ChurchDriveError)?.stopsQueue == true || error is URLError {
                     for index in queue.indices where queue[index].status == .waiting {
                         queue[index].status = .failed(error.localizedDescription)
                     }
                     errorMessage = error.localizedDescription
                 }
             }
+            inFlight.remove(item.fileKey)
         }
+        workers -= 1
+        guard workers == 0 else { return }
+        isUploading = false
         if errorMessage == nil { await loadEvents() }
     }
 
-    private func upload(_ item: Item, to eventID: String) async throws {
+    /// 함께 올리는 파일들이 행사 폴더를 한 번만 요청하게 한다.
+    private func eventID(for item: Item) async throws -> String {
+        let key = item.eventKey
+        let task = eventIDs[key] ?? Task { try await client.createEvent(name: item.eventName, year: item.year).id }
+        eventIDs[key] = task
+        do {
+            return try await task.value
+        } catch {
+            if eventIDs[key] == task { eventIDs[key] = nil }
+            throw error
+        }
+    }
+
+    private func withRetry(_ operation: () async throws -> Void) async throws {
+        for delay in Self.retryDelays {
+            do {
+                return try await operation()
+            } catch let error as URLError where error.code != .cancelled {
+                try await Task.sleep(for: delay)
+            }
+        }
+        try await operation()
+    }
+
+    private func upload(_ item: Item) async throws {
         let id = item.id
         let progress: @Sendable (Double) -> Void = { [weak self] value in
             Task { @MainActor [weak self] in
@@ -163,13 +210,18 @@ final class ChurchArchive: ObservableObject {
             let original = try await Self.exportOriginal(asset)
             defer { try? FileManager.default.removeItem(at: original.url) }
             update(id) { $0.name = original.name }
-            try await client.upload(fileURL: original.url, name: original.name, contentType: original.contentType,
-                                    takenAt: asset.creationDate, eventID: eventID, progress: progress)
+            try await withRetry {
+                try await client.upload(fileURL: original.url, name: original.name, contentType: original.contentType,
+                                        takenAt: asset.creationDate, eventID: try await eventID(for: item), progress: progress)
+            }
         case .document(let url):
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            try await client.upload(fileURL: url, name: url.lastPathComponent, contentType: Self.contentType(of: url),
-                                    takenAt: await Self.takenDate(of: url), eventID: eventID, progress: progress)
+            let takenAt = await Self.takenDate(of: url)
+            try await withRetry {
+                try await client.upload(fileURL: url, name: url.lastPathComponent, contentType: Self.contentType(of: url),
+                                        takenAt: takenAt, eventID: try await eventID(for: item), progress: progress)
+            }
         }
     }
 

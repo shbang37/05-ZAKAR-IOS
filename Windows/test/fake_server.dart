@@ -19,7 +19,8 @@ class FakeServer {
   FakeServer._(this._server);
   final HttpServer _server;
   String mode = 'ok', status = 'approved', uid = 'u1', department = '송도청';
-  int drops = 0;
+  int drops = 0, sending = 0, mostAtOnce = 0;
+  Duration putDelay = Duration.zero;
   final List<String> log = [];
   final Map<String, Map<String, dynamic>> uploads = {};
   List<Map<String, dynamic>> files = [];
@@ -55,7 +56,10 @@ class FakeServer {
         final socket = await q.response.detachSocket(writeHeaders: false);
         return socket.destroy();
       }
+      if (++sending > mostAtOnce) mostAtOnce = sending;
       final digest = await sha256.bind(q).first;
+      await Future<void>.delayed(putDelay);
+      sending--;
       uploads[path.substring(5)]!.addAll({'sha': '$digest', 'length': q.contentLength, 'leaked': bearer != null});
       return send(200, {});
     }

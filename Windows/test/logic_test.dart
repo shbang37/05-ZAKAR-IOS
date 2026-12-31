@@ -138,6 +138,18 @@ void main() {
       expect((archive.doneCount, server.uploads.length), (3, 2));
     });
 
+    test('세 개씩 함께 올리고, 행사는 한 번만 만들고, 같은 파일은 두 번 쌓지 않는다', () async {
+      server.putDelay = const Duration(milliseconds: 60);
+      final archive = Archive(client());
+      final work = archive.upload([for (var i = 0; i < 7; i++) make('$i.jpg', List.filled(i + 1, i))], 'e', 2024);
+      // 올리는 도중에 이미 고른 파일을 또 고른다.
+      await archive.upload([make('0.jpg', [0]), make('6.jpg', List.filled(7, 6))], 'e', 2024);
+      await work;
+      expect((archive.doneCount, archive.isUploading, archive.error), (9, false, null));
+      expect((server.mostAtOnce, server.uploads.length), (3, 7));
+      expect(server.log.where((l) => l.startsWith('POST /drive/events')).length, 1);
+    });
+
     test('잠깐 끊긴 것은 스스로 다시 올린다', () async {
       server.drops = 2;
       final archive = Archive(client());

@@ -104,7 +104,6 @@ class _ArchivePageState extends State<ArchivePage> {
 
   Widget _queueCard(TextTheme text) {
     final failures = _archive.failures;
-    final current = _archive.queue.where((i) => i.status == ItemStatus.uploading).firstOrNull;
     return CardBox(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,15 +121,14 @@ class _ArchivePageState extends State<ArchivePage> {
             ],
           ),
           LinearProgressIndicator(value: _archive.progress, minHeight: 6, borderRadius: BorderRadius.circular(3)),
-          if (current != null) ...[
+          for (final current in _archive.queue.where((i) => i.status == ItemStatus.uploading))
             Row(
               children: [
                 Expanded(child: Text(current.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
                 Text('${(current.progress * 100).floor()}%'),
               ],
             ),
-            Text('끝날 때까지 ZAKAR를 끄지 말고 노트북 덮개를 열어 두세요.', style: text.bodySmall),
-          ],
+          if (_archive.isUploading) Text('끝날 때까지 ZAKAR를 끄지 말고 노트북 덮개를 열어 두세요.', style: text.bodySmall),
           for (final item in failures.take(5))
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,

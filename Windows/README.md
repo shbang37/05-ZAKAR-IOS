@@ -28,7 +28,7 @@ ZAKAR_SHOTS=1 flutter test --update-goldens test/ui_test.dart   # 화면 그림 
 
 **필요 사양**: Windows 10 또는 11 (64비트)
 
-1. 받으신 `ZAKAR-Windows-1.1.0.exe`를 더블클릭합니다.
+1. 받으신 `ZAKAR-Windows-1.1.1.exe`를 더블클릭합니다.
 2. **"Windows의 PC 보호"** 창이 뜨면 **추가 정보 → 실행**을 누릅니다.
    - 유료 서명을 하지 않은 앱이라 나오는 안내입니다. ZAKAR 관리자에게 직접 받은 파일일 때만 실행하세요.
    - 회사 PC는 설치가 막혀 있을 수 있습니다.

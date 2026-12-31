@@ -13,6 +13,7 @@ struct ChurchArchiveView: View {
     @EnvironmentObject private var auth: AuthService
 
     @State private var picker: Picker?
+    @State private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
     private enum Picker: String, CaseIterable, Identifiable {
         case album = "앨범", photos = "사진", videos = "영상", documents = "문서"
@@ -68,6 +69,7 @@ struct ChurchArchiveView: View {
         // 화면이 꺼지면 업로드가 멈추므로 올리는 동안에는 켜 둔다.
         .onChange(of: archive.isUploading) { _, uploading in
             UIApplication.shared.isIdleTimerDisabled = uploading
+            if uploading { keepRunning() } else { stopKeepingRunning() }
         }
         .sheet(item: $picker) { picker in
             Group {
@@ -82,6 +84,18 @@ struct ChurchArchiveView: View {
             .environmentObject(googleDrive)
             .environmentObject(auth)
         }
+    }
+
+    /// 다른 앱으로 잠깐 나가도 올리던 파일을 마칠 시간(약 30초)을 받는다.
+    private func keepRunning() {
+        stopKeepingRunning()
+        backgroundTask = UIApplication.shared.beginBackgroundTask { stopKeepingRunning() }
+    }
+
+    private func stopKeepingRunning() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
     }
 
     /// 업로드를 시작한 사람이 아직 로그인해 있을 때만 토큰을 준다.
@@ -157,7 +171,8 @@ struct ChurchArchiveView: View {
 
     /// 지금 올리는 것과 실패한 것을 먼저 보여 준다.
     private var visibleItems: [ChurchArchive.Item] {
-        Array(archive.queue.filter { $0.status != .done && $0.status != .waiting }.prefix(5))
+        let failed = archive.queue.filter { if case .failed = $0.status { true } else { false } }
+        return Array((archive.queue.filter { $0.status == .uploading } + failed).prefix(5))
     }
 
     private func queueRow(_ item: ChurchArchive.Item) -> some View {

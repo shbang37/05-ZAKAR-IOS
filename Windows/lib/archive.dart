@@ -19,6 +19,8 @@ class QueueItem {
   ItemStatus status = ItemStatus.waiting;
   String? reason;
   String get name => p.basename(file.path);
+  /// 같은 행사에 올리는 같은 파일이면 같은 값
+  (String, String, int) get key => (file.path, eventName, year);
 }
 
 /// 송도청 드라이브 아카이브 상태 (업로드 목록 · 행사). iOS·Mac의 ChurchArchive와 같은 규칙.
@@ -89,55 +91,86 @@ class Archive extends ChangeNotifier {
     return work();
   }
 
-  /// 한 번에 하나씩 올린다. 올리는 중에 추가된 항목도 이어서 처리한다.
+  /// 동시에 올리는 파일 수 (모든 플랫폼이 같다). 더 늘리면 큰 영상에서 느린 회선이 끊긴다.
+  static const parallelUploads = 3;
+  int _workers = 0;
+  final _inFlight = <(String, String, int)>{};
+  final _eventIds = <(int, String), Future<String>>{};
+  String? _stopped;
+
+  /// 같은 파일을 두 번 고른 경우 동시에 올리면 서버가 중복을 알아채지 못한다. 앞의 것이 끝난 뒤 올린다.
+  QueueItem? _next() => queue.where((i) => i.status == ItemStatus.waiting && !_inFlight.contains(i.key)).firstOrNull;
+
+  /// 함께 올리는 파일들이 행사 폴더를 한 번만 요청하게 한다.
+  Future<String> _eventId(QueueItem item) async {
+    final key = (item.year, item.eventName);
+    final request = _eventIds[key] ??= client.createEvent(item.eventName, item.year).then((e) => e.id);
+    try {
+      return await request;
+    } catch (_) {
+      if (identical(_eventIds[key], request)) _eventIds.removeWhere((k, _) => k == key);
+      rethrow;
+    }
+  }
+
+  /// 여러 개를 함께 올린다. 올리는 중에 추가된 항목도 이어서 처리한다.
   Future<void> _run() async {
-    if (isUploading) return;
-    isUploading = true;
-    error = null;
-    keepAwake(true);
+    if (_workers == 0) {
+      isUploading = true;
+      error = _stopped = null;
+      _eventIds.clear();
+      keepAwake(true);
+    }
     notifyListeners();
-    final eventIds = <(int, String), String>{};
-    String? stopped;
+    final added = parallelUploads - _workers;
+    _workers += added;
+    await Future.wait([for (var i = 0; i < added; i++) _work()]);
+  }
+
+  Future<void> _work() async {
     while (true) {
-      final item = queue.where((i) => i.status == ItemStatus.waiting).firstOrNull;
-      if (item == null) break;
-      item.status = ItemStatus.uploading;
+      final current = _next();
+      if (current == null) break;
+      final key = current.key;
+      _inFlight.add(key);
+      current.status = ItemStatus.uploading;
       notifyListeners();
       try {
+        final takenAt = await takenDate(current.file);
         await _withRetry(() async {
-          final key = (item.year, item.eventName);
-          final eventId = eventIds[key] ??= (await client.createEvent(item.eventName, item.year)).id;
-          await client.upload(item.file, eventId, takenAt: await takenDate(item.file), onProgress: (value) {
-            if (value - item.progress < 0.01 && value < 1) return; // 1%씩만 알린다
-            item.progress = value;
+          await client.upload(current.file, await _eventId(current), takenAt: takenAt, onProgress: (value) {
+            if (value - current.progress < 0.01 && value < 1) return; // 1%씩만 알린다
+            current.progress = value;
             notifyListeners();
           });
         });
-        item
+        current
           ..status = ItemStatus.done
           ..progress = 1;
       } catch (e) {
-        item
+        current
           ..status = ItemStatus.failed
           ..reason = describe(e);
         if ((e is AppError && e.stopsQueue) || isOffline(e)) {
-          stopped = item.reason;
+          _stopped = current.reason;
           for (final rest in queue.where((i) => i.status == ItemStatus.waiting)) {
             rest
               ..status = ItemStatus.failed
-              ..reason = stopped;
+              ..reason = _stopped;
           }
         }
       }
+      _inFlight.remove(key);
       notifyListeners();
     }
+    if (--_workers > 0) return;
     keepAwake(false);
     isUploading = false;
     notifyListeners();
-    if (stopped == null) {
+    if (_stopped == null) {
       await loadEvents();
     } else {
-      error = stopped;
+      error = _stopped;
       notifyListeners();
     }
   }
