@@ -2,7 +2,8 @@ import SwiftUI
 
 // MARK: - 홈 요약 카드
 struct HomeSummaryCard: View {
-    var groupsCount: Int
+    /// nil = 아직 세는 중이거나 셀 수 없음
+    var groupsCount: Int?
     var lastCleanupDate: Date?
     var estimatedSavedMB: Double?
 
@@ -11,8 +12,8 @@ struct HomeSummaryCard: View {
         HStack(spacing: 0) {
             summaryItem(
                 title: "정리할 그룹",
-                value: "\(groupsCount)",
-                isHighlighted: groupsCount > 0
+                value: groupsCount.map { "\($0)" } ?? "—",
+                isHighlighted: (groupsCount ?? 0) > 0
             )
 
             summaryDivider

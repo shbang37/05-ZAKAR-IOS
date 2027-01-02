@@ -38,18 +38,15 @@ struct HomeView: View {
             // NavigationStack 내부 콘텐츠에 onAppear을 붙여야
             // NavigationLink 자식 뷰에서 뒤로 돌아왔을 때도 호출됨
             .onAppear {
-                print("ZAKAR Log: HomeView - onAppear, resetting filters and reloading all photos")
-                
-                // 1. 필터 상태 및 캐시 명시적 초기화
-                photoManager.resetAnalysisState()
-                
-                // 2. 전체 사진 로드 (필터 없음) - 필터된 뷰에서 복귀 시에도 올바르게 전체 로드
+                // 1. 전체 사진 로드. 이미 전체 목록이면 아무 일도 하지 않아 분석 결과가 그대로 남고,
+                //    월별 화면에서 돌아왔으면 다시 읽은 뒤 분석까지 이어서 한다
                 photoManager.fetchPhotos(year: nil, month: nil)
+                photoManager.analyzeSimilaritiesIfNeeded()
                 
-                // 3. 메타데이터 로드
+                // 2. 메타데이터 로드
                 metadata = LocalDB.shared.loadMetadata()
                 
-                // 4. 휴지통 동기화: @MainActor 보장하며 호출
+                // 3. 휴지통 동기화: @MainActor 보장하며 호출
                 Task { @MainActor in photoManager.loadTrash() }
             }
         }
@@ -88,15 +85,21 @@ struct HomeView: View {
     // 2. 요약 카드 섹션 분리
     private var summarySection: some View {
         HomeSummaryCard(
-            groupsCount: photoManager.groupedPhotos.count,
+            // 아직 다 세지 않았으면 0이 아니라 '—'로 보인다
+            groupsCount: photoManager.groupedPhotos.isEmpty && !photoManager.hasFinishedAnalysis ? nil : photoManager.groupedPhotos.count,
             lastCleanupDate: metadata.lastCleanupDate,
             estimatedSavedMB: metadata.estimatedSavedMB
         )
     }
 
     // 3. 최근 사진 섹션
+    @ViewBuilder
     private var recentPhotoSection: some View {
-        RecentPhotoCard(photoManager: photoManager)
+        if photoManager.isAccessDenied {
+            PhotoAccessNotice().background(GlassCard(cornerRadius: AppTheme.Radius.card))
+        } else {
+            RecentPhotoCard(photoManager: photoManager)
+        }
     }
 
     // 4. 정리 메뉴 — 한 장의 카드 안에 두 줄
@@ -124,7 +127,8 @@ struct HomeView: View {
                 )
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressRow)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous))
         .background(GlassCard(cornerRadius: AppTheme.Radius.card))
     }
     
@@ -141,7 +145,7 @@ private struct RecentPhotoCard: View {
     @State private var thumbnail: UIImage?
     @State private var showCleanUpView = false
     @State private var showTrashView = false
-    @State private var isLoading = false
+    @State private var loadFailed = false
     
     var body: some View {
         Button {
@@ -180,19 +184,28 @@ private struct RecentPhotoCard: View {
                         .frame(height: 200)
                         .overlay(
                             VStack(spacing: 8) {
-                                ProgressView()
-                                    .tint(AppTheme.textSecondary)
-                                Text("사진 불러오는 중...")
-                                    .font(AppTheme.Typography.caption)
-                                    .foregroundStyle(AppTheme.textTertiary)
+                                if isEmpty {
+                                    Image(systemName: "photo.on.rectangle.angled").font(.title2)
+                                    Text("아직 사진이 없습니다")
+                                } else if loadFailed {
+                                    Image(systemName: "icloud.slash").font(.title2)
+                                    Text("미리보기를 불러오지 못했습니다")
+                                } else {
+                                    ProgressView()
+                                        .tint(AppTheme.textSecondary)
+                                    Text("사진 불러오는 중...")
+                                }
                             }
+                            .font(AppTheme.Typography.caption)
+                            .foregroundStyle(AppTheme.textTertiary)
                         )
                 }
             }
             .contentShape(Rectangle())
         }
-        .accessibilityLabel("최근 사진 정리하기")
-        .buttonStyle(.plain)
+        .disabled(isEmpty)
+        .accessibilityLabel(isEmpty ? "아직 사진이 없습니다" : "최근 사진 정리하기")
+        .buttonStyle(.press)
         .onAppear {
             loadRecentPhoto()
         }
@@ -216,14 +229,15 @@ private struct RecentPhotoCard: View {
                         get: { photoManager.trashAssets },
                         set: { photoManager.trashAssets = $0; photoManager.saveTrash() }
                     ),
-                    photoManager: photoManager
+                    photoManager: photoManager,
+                    onOpenTrash: { showTrashView = true }
                 )
             } else {
                 // 사진 데이터 없을 때 안전하게 닫기
                 Color.clear.onAppear { showCleanUpView = false }
             }
         }
-        // 임시 휴지통 시트: CleanUpView의 휴지통 버튼에서 OpenTrash 알림 수신 시 표시
+        // 정리 화면의 휴지통 버튼을 눌렀을 때
         .sheet(isPresented: $showTrashView) {
             TrashView(
                 trashAssets: Binding(
@@ -235,14 +249,9 @@ private struct RecentPhotoCard: View {
                 photoManager.fetchPhotos(force: true)
             }
         }
-        // CleanUpView에서 보낸 OpenTrash 신호 수신
-        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("OpenTrash"))) { _ in
-            Task {
-                try? await Task.sleep(nanoseconds: 300_000_000)
-                self.showTrashView = true
-            }
-        }
     }
+
+    private var isEmpty: Bool { photoManager.hasLoadedList && !photoManager.isLoadingList && photoManager.allPhotos.isEmpty }
     
     private func loadRecentPhoto() {
         guard !photoManager.allPhotos.isEmpty else {
@@ -262,7 +271,7 @@ private struct RecentPhotoCard: View {
         
         print("ZAKAR Log: RecentPhoto - Starting image request for asset: \(asset.localIdentifier)")
         
-        isLoading = true
+        loadFailed = false
         
         // 1단계: 매우 작은 썸네일로 초고속 로드
         let manager = PHImageManager.default()
@@ -283,15 +292,14 @@ private struct RecentPhotoCard: View {
             if let image = image {
                 Task { @MainActor in
                     self.thumbnail = image
-                    self.isLoading = false
                     print("ZAKAR Log: RecentPhoto - Fast thumbnail loaded successfully!")
                 }
-                
-                // 2단계: 고화질 로드 (백그라운드)
-                self.loadHighQualityImage(for: asset, manager: manager)
             } else {
                 print("ZAKAR Log: RecentPhoto - Image is nil, info: \(String(describing: info))")
             }
+
+            // 2단계: 고화질 로드. 작은 미리보기가 없더라도 이쪽은 될 수 있으므로 항상 시도한다
+            self.loadHighQualityImage(for: asset, manager: manager)
         }
     }
     
@@ -312,6 +320,8 @@ private struct RecentPhotoCard: View {
                     self.thumbnail = image
                     print("ZAKAR Log: High quality thumbnail loaded")
                 }
+            } else if (info?[PHImageResultIsDegradedKey] as? Bool) != true {
+                Task { @MainActor in self.loadFailed = self.thumbnail == nil }
             }
         }
     }
@@ -423,7 +433,7 @@ private struct MonthlyCleanupSection: View {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .accessibilityLabel("월별로 보기, \(monthlyData.count)개월")
                 .accessibilityValue(isExpanded ? "펼쳐짐" : "접힘")
                 .accessibilityHint(isExpanded ? "누르면 목록을 접습니다" : "누르면 목록을 펼칩니다")
@@ -436,6 +446,7 @@ private struct MonthlyCleanupSection: View {
                             MonthCard(data: data)
                         }
                     }
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous))
                     .background(GlassCard(cornerRadius: AppTheme.Radius.card))
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
@@ -479,7 +490,7 @@ private struct MonthCard: View {
                 iconColor: AppTheme.textSecondary
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressRow)
     }
     
     private func formatMonthSubtitle(_ data: MonthData) -> String {

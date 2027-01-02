@@ -8,6 +8,8 @@ enum AppLinks {
 struct ProfileView: View {
     @EnvironmentObject private var auth: AuthService
     @EnvironmentObject private var drive: GoogleDriveService
+    @ObservedObject var members: MemberApprovalService
+    let archive: ChurchArchive
     @State private var showSignOutAlert = false
     @State private var showDriveError = false
     @State private var showDeleteAccountAlert = false
@@ -23,6 +25,10 @@ struct ProfileView: View {
                         // 프로필 카드
                         profileCard
 
+                        if auth.currentUser?.isApprovedAdmin == true {
+                            MemberApprovalCard(service: members)
+                        }
+
                         // 구글 드라이브 연결 카드
                         // 개인 구글 드라이브 연결은 쓰지 않는다 — 송도청 드라이브는 ZAKAR 로그인만으로 쓴다 (driveConnectionCard 보존)
 
@@ -34,13 +40,15 @@ struct ProfileView: View {
                         // 로그아웃 버튼
                         signOutButton
                         
-                        // 계정 삭제 버튼
-                        deleteAccountButton
-
                         Link("개인정보 처리방침", destination: AppLinks.privacyPolicy)
                             .font(AppTheme.Typography.caption)
                             .foregroundStyle(AppTheme.textSecondary)
                             .frame(minHeight: 44)
+
+                        // 되돌릴 수 없는 일이라 로그아웃과 떼어 맨 아래에 작게 둔다
+                        deleteAccountButton
+                            .padding(.top, 12)
+                            .padding(.bottom, 24)
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 16)
@@ -59,7 +67,7 @@ struct ProfileView: View {
             Button("취소", role: .cancel) {}
             Button("로그아웃", role: .destructive) { auth.signOut() }
         } message: {
-            Text("로그아웃 하시겠습니까?")
+            Text(archive.isUploading ? "지금 올리는 파일까지만 올라가고 나머지는 멈춥니다." : "로그아웃 하시겠습니까?")
         }
         .modifier(AccountDeletion(isPresented: $showDeleteAccountAlert))
     }
@@ -245,19 +253,19 @@ struct ProfileView: View {
         Button {
             showSignOutAlert = true
         } label: {
-            // 카드 면 위 삭제 색 글자 (목록형 로그아웃)
+            // 다시 로그인하면 되는 일이라 삭제 색을 쓰지 않는다
             HStack(spacing: 8) {
                 Image(systemName: "rectangle.portrait.and.arrow.right")
                     .font(.system(size: 15, weight: .semibold))
                 Text("로그아웃")
                     .font(AppTheme.Typography.body.weight(.semibold))
             }
-            .foregroundStyle(AppTheme.destructive)
+            .foregroundStyle(AppTheme.textPrimary)
             .frame(maxWidth: .infinity)
             .frame(height: 52)
             .background(GlassCard(cornerRadius: AppTheme.Radius.button))
         }
-        .padding(.bottom, 8)
+        .buttonStyle(.press)
     }
     
     // MARK: - 계정 삭제 버튼
@@ -266,31 +274,21 @@ struct ProfileView: View {
             showDeleteAccountAlert = true
         } label: {
             HStack(spacing: 8) {
-                if auth.isLoading {
-                    ProgressView()
-                        .tint(AppTheme.textSecondary)
-                        .scaleEffect(0.9)
-                } else {
-                    Image(systemName: "trash")
-                        .font(.system(size: 15, weight: .semibold))
-                }
+                if auth.isLoading { ProgressView().tint(AppTheme.textSecondary).scaleEffect(0.8) }
                 Text(auth.isLoading ? "삭제 중..." : "계정 삭제")
-                    .font(AppTheme.Typography.body.weight(.semibold))
+                    .font(AppTheme.Typography.caption)
             }
-            .foregroundStyle(AppTheme.textSecondary)
-            .frame(maxWidth: .infinity)
-            .frame(height: 52)
-            .background(
-                RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous)
-                    .fill(AppTheme.elevated)
-            )
+            .foregroundStyle(AppTheme.destructive)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .disabled(auth.isLoading)
     }
 }
 
 #Preview {
-    ProfileView()
+    ProfileView(members: MemberApprovalService(), archive: ChurchArchive(client: ChurchDriveClient(token: { "" })))
         .environmentObject(AuthService())
         .environmentObject(GoogleDriveService(userID: "preview"))
 }

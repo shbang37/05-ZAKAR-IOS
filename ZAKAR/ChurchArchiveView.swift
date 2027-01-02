@@ -7,13 +7,15 @@ import FirebaseAuth
 // MARK: - 아카이브 탭 (송도청 드라이브)
 // AWS·개인 구글 드라이브 화면은 ArchiveView.swift에 남겨 두었고 탭에서만 뺐다.
 struct ChurchArchiveView: View {
-    @StateObject private var archive = ChurchArchive(client: ChurchDriveClient(token: Self.tokenForCurrentUser()))
+    /// MainTabView가 갖고 있다 — 다른 탭에서도 올리는 중임을 보여 주기 위해
+    @ObservedObject var archive: ChurchArchive
     @EnvironmentObject private var googleDrive: GoogleDriveService
     @EnvironmentObject private var photoManager: PhotoManager
     @EnvironmentObject private var auth: AuthService
 
     @State private var picker: Picker?
-    @State private var backgroundTask = UIBackgroundTaskIdentifier.invalid
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var confirmsStop = false
 
     private enum Picker: String, CaseIterable, Identifiable {
         case album = "앨범", photos = "사진", videos = "영상", documents = "문서"
@@ -66,10 +68,11 @@ struct ChurchArchiveView: View {
         }
         .preferredColorScheme(.dark)
         .task(id: isSongdo) { if isSongdo { await archive.loadEvents() } }
-        // 화면이 꺼지면 업로드가 멈추므로 올리는 동안에는 켜 둔다.
-        .onChange(of: archive.isUploading) { _, uploading in
-            UIApplication.shared.isIdleTimerDisabled = uploading
-            if uploading { keepRunning() } else { stopKeepingRunning() }
+        .alert("남은 \(archive.remainingCount)개를 멈출까요?", isPresented: $confirmsStop) {
+            Button("멈추기", role: .destructive) { archive.stopRemaining() }
+            Button("계속 올리기", role: .cancel) {}
+        } message: {
+            Text("이미 올라간 자료는 그대로 남습니다.")
         }
         .sheet(item: $picker) { picker in
             Group {
@@ -86,21 +89,9 @@ struct ChurchArchiveView: View {
         }
     }
 
-    /// 다른 앱으로 잠깐 나가도 올리던 파일을 마칠 시간(약 30초)을 받는다.
-    private func keepRunning() {
-        stopKeepingRunning()
-        backgroundTask = UIApplication.shared.beginBackgroundTask { stopKeepingRunning() }
-    }
-
-    private func stopKeepingRunning() {
-        guard backgroundTask != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(backgroundTask)
-        backgroundTask = .invalid
-    }
-
     /// 업로드를 시작한 사람이 아직 로그인해 있을 때만 토큰을 준다.
     /// 계정을 바꾸면 401로 목록이 멈춰, 앞사람의 파일이 다음 사람 이름으로 올라가지 않는다.
-    private static func tokenForCurrentUser() -> @Sendable () async throws -> String {
+    static func tokenForCurrentUser() -> @Sendable () async throws -> String {
         #if canImport(FirebaseAuth)
         let uid = Auth.auth().currentUser?.uid
         return {
@@ -132,6 +123,7 @@ struct ChurchArchiveView: View {
                             .frame(maxWidth: .infinity, minHeight: 52)
                             .background(AppTheme.elevated, in: RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                     }
+                    .buttonStyle(.press)
                 }
             }
         }
@@ -146,6 +138,8 @@ struct ChurchArchiveView: View {
                 Text("\(archive.doneCount) / \(archive.queue.count)")
                     .font(AppTheme.Typography.caption.monospacedDigit())
                     .foregroundStyle(AppTheme.accent)
+                    .contentTransition(reduceMotion ? .identity : .numericText())
+                    .animation(AppTheme.Motion.quick, value: archive.doneCount)
             }
             ProgressView(value: archive.queue.reduce(0) { $0 + $1.progress }, total: Double(archive.queue.count))
                 .tint(AppTheme.accent)
@@ -155,14 +149,16 @@ struct ChurchArchiveView: View {
                     .foregroundStyle(AppTheme.textSecondary)
             }
             ForEach(visibleItems) { item in queueRow(item) }
-            if !archive.isUploading {
+            if archive.isUploading {
+                actionButton("남은 것 멈추기", primary: false) { confirmsStop = true }
+                    .disabled(archive.wasStopped)
+                    .opacity(archive.wasStopped ? 0.5 : 1)
+            } else {
                 HStack(spacing: 10) {
                     if archive.hasFailures {
                         actionButton("다시 시도", primary: true) { Task { await archive.retryFailed() } }
                     }
-                    if archive.doneCount > 0 {
-                        actionButton("완료 목록 지우기", primary: false) { archive.clearCompleted() }
-                    }
+                    actionButton(archive.hasFailures ? "목록에서 빼기" : "목록 비우기", primary: false) { archive.clearQueue() }
                 }
             }
         }
@@ -184,11 +180,13 @@ struct ChurchArchiveView: View {
                     Text(reason).foregroundStyle(AppTheme.textSecondary)
                 }
             } else {
-                Image(systemName: "arrow.up").foregroundStyle(AppTheme.accent)
+                Image(systemName: item.stage == .preparing ? "arrow.down" : item.stage == .reconnecting ? "arrow.clockwise" : "arrow.up")
+                    .foregroundStyle(AppTheme.accent)
                 Text(item.name).foregroundStyle(AppTheme.textPrimary).lineLimit(1)
                 Spacer()
-                Text(item.progress, format: .percent.precision(.fractionLength(0)))
+                Text(item.stageText)
                     .monospacedDigit()
+                    .layoutPriority(1)
                     .foregroundStyle(AppTheme.textSecondary)
             }
         }
@@ -200,7 +198,7 @@ struct ChurchArchiveView: View {
     private var eventsCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             cardTitle("행사별 자료", icon: "folder.fill")
-            if let message = archive.errorMessage {
+            if let message = archive.eventsError {
                 Text(message)
                     .font(AppTheme.Typography.caption)
                     .foregroundStyle(AppTheme.destructive)
@@ -232,6 +230,7 @@ struct ChurchArchiveView: View {
                         .frame(minHeight: 48)
                         .background(AppTheme.elevated, in: RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                     }
+                    .buttonStyle(.press)
                 }
             }
         }
@@ -274,6 +273,49 @@ struct ChurchArchiveView: View {
                 .background(primary ? AppTheme.accent : AppTheme.elevated,
                             in: RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
         }
+        .buttonStyle(.press)
+    }
+}
+
+/// 올리는 동안 화면을 켜 두고, 끝나면 어느 탭에 있든 결과를 알려 준다.
+struct UploadKeeper: ViewModifier {
+    @ObservedObject var archive: ChurchArchive
+    @State private var backgroundTask = UIBackgroundTaskIdentifier.invalid
+
+    func body(content: Content) -> some View {
+        content.onChange(of: archive.isUploading) { _, uploading in
+            // 화면이 꺼지면 업로드가 멈춘다
+            UIApplication.shared.isIdleTimerDisabled = uploading
+            if uploading {
+                keepRunning()
+            } else {
+                stopKeepingRunning()
+                announceResult()
+            }
+        }
+    }
+
+    private func announceResult() {
+        if archive.hasFailures {
+            ToastCenter.shared.show("올리지 못한 자료가 있습니다. 아카이브에서 확인해 주세요.", isFailure: true)
+        } else if archive.wasStopped {
+            ToastCenter.shared.show("올리기를 멈췄습니다")
+        } else {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            ToastCenter.shared.show("모두 올렸습니다")
+        }
+    }
+
+    /// 다른 앱으로 잠깐 나가도 올리던 파일을 마칠 시간(약 30초)을 받는다.
+    private func keepRunning() {
+        stopKeepingRunning()
+        backgroundTask = UIApplication.shared.beginBackgroundTask { stopKeepingRunning() }
+    }
+
+    private func stopKeepingRunning() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
     }
 }
 
@@ -296,7 +338,11 @@ private struct ChurchEventView: View {
     @State private var nextPageToken: String?
     @State private var isLoading = false
     @State private var hasLoaded = false
+    /// 목록을 불러오지 못한 이유 — 빈 행사로 잘못 보이지 않게 그 자리에 남긴다
+    @State private var loadError: String?
     @State private var openingID: String?
+    @State private var openProgress = 0.0
+    @State private var opening: Task<Void, Never>?
     @State private var preview: URL?
     @State private var errorMessage: String?
     @State private var errorTitle = "자료를 열지 못했습니다"
@@ -315,24 +361,51 @@ private struct ChurchEventView: View {
                 LazyVGrid(columns: columns, spacing: 3) {
                     ForEach(files) { file in
                         Button {
-                            if isSelecting { selection.formSymmetricDifference([file.id]) } else { Task { await open(file) } }
+                            if isSelecting { selection.formSymmetricDifference([file.id]) }
+                            else if openingID == file.id { cancelOpening() }
+                            else { open(file) }
                         } label: {
-                            ChurchThumbnail(file: file, client: client, isOpening: openingID == file.id)
+                            ChurchThumbnail(file: file, client: client, progress: openingID == file.id ? openProgress : nil)
                                 .opacity(isSelecting && file.canDelete != true ? 0.35 : 1)
                                 .overlay(alignment: .topTrailing) {
                                     if isSelecting && file.canDelete == true { selectionMark(selection.contains(file.id)) }
                                 }
                         }
-                        .disabled(openingID != nil || isDeleting || (isSelecting && file.canDelete != true))
-                        .accessibilityLabel(file.name)
+                        .disabled(isDeleting || (isSelecting && file.canDelete != true))
+                        .accessibilityLabel(openingID == file.id ? "\(file.name), 받는 중 \(Int(openProgress * 100))%" : file.name)
+                        .accessibilityHint(openingID == file.id ? "누르면 취소합니다" : "")
                         .accessibilityAddTraits(selection.contains(file.id) ? .isSelected : [])
                     }
-                    if nextPageToken != nil {
+                    if nextPageToken != nil && loadError == nil {
                         ProgressView().tint(AppTheme.accent).frame(height: 80).task { await loadMore() }
                     }
                 }
                 .padding(3)
-                if hasLoaded && files.isEmpty {
+                if let loadError {
+                    VStack(spacing: 8) {
+                        Text("자료를 불러오지 못했습니다")
+                            .font(AppTheme.Typography.headline)
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Text(loadError)
+                            .font(AppTheme.Typography.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .multilineTextAlignment(.center)
+                        Button {
+                            Task { if files.isEmpty { await reload() } else { await loadMore() } }
+                        } label: {
+                            Group {
+                                if isLoading { ProgressView().tint(AppTheme.accent) } else { Text("다시 시도") }
+                            }
+                            .font(AppTheme.Typography.body.weight(.semibold))
+                            .foregroundStyle(AppTheme.accent)
+                            .frame(minWidth: 88, minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .disabled(isLoading)
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, files.isEmpty ? 60 : 16)
+                } else if hasLoaded && files.isEmpty {
                     Text("이 행사에는 아직 자료가 없습니다.")
                         .font(AppTheme.Typography.body)
                         .foregroundStyle(AppTheme.textSecondary)
@@ -348,6 +421,7 @@ private struct ChurchEventView: View {
         .toolbar {
             if canSelect || isSelecting {
                 Button(isSelecting ? "취소" : "선택") {
+                    cancelOpening()
                     isSelecting.toggle()
                     selection = []
                 }
@@ -362,6 +436,7 @@ private struct ChurchEventView: View {
             Text(ChurchDriveClient.deleteNotice)
         }
         .task { if !hasLoaded { await reload() } }
+        .onDisappear { cancelOpening() }
         // 시스템 미리보기: 크게 보기와 공유·저장을 함께 제공한다.
         .quickLookPreview($preview)
         .onChange(of: preview) { old, new in
@@ -421,7 +496,6 @@ private struct ChurchEventView: View {
 
     private func reload() async {
         await load(pageToken: nil)
-        hasLoaded = true
     }
 
     private func loadMore() async {
@@ -437,31 +511,57 @@ private struct ChurchEventView: View {
             let page = try await client.files(eventID: event.id, pageToken: pageToken)
             files = pageToken == nil ? page.files : files + page.files
             nextPageToken = page.nextPageToken
+            loadError = nil
+            hasLoaded = true
         } catch is CancellationError {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
-            nextPageToken = nil  // 같은 요청을 끝없이 되풀이하지 않는다. 당겨서 새로고침하면 다시 시작한다.
-            errorTitle = "자료를 열지 못했습니다"
-            errorMessage = error.localizedDescription
+            if pageToken == nil && !files.isEmpty {
+                // 새로고침만 실패했다 — 보던 목록은 그대로 둔다
+                ToastCenter.shared.show("새로 불러오지 못했습니다", isFailure: true)
+            } else {
+                loadError = error.localizedDescription
+            }
         }
     }
 
-    private func open(_ file: ChurchFile) async {
+    /// 받는 동안 다른 자료를 누르면 그것으로 바꾸고, 같은 자료를 다시 누르면 취소한다.
+    private func open(_ file: ChurchFile) {
+        cancelOpening()
         openingID = file.id
-        defer { openingID = nil }
-        do {
-            preview = try await client.download(file)
-        } catch {
-            errorTitle = "자료를 열지 못했습니다"
-            errorMessage = error.localizedDescription
+        opening = Task {
+            do {
+                let url = try await client.download(file) { value in
+                    Task { @MainActor in
+                        if openingID == file.id, value - openProgress >= 0.01 { openProgress = value }
+                    }
+                }
+                guard !Task.isCancelled else {
+                    try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+                    return
+                }
+                preview = url
+            } catch {
+                guard !Task.isCancelled else { return }
+                errorTitle = "자료를 열지 못했습니다"
+                errorMessage = error.localizedDescription
+            }
+            openingID = nil
         }
+    }
+
+    private func cancelOpening() {
+        opening?.cancel()
+        openingID = nil
+        openProgress = 0
     }
 }
 
 private struct ChurchThumbnail: View {
     let file: ChurchFile
     let client: ChurchDriveClient
-    let isOpening: Bool
+    /// 원본을 받는 중이면 0~1, 아니면 nil
+    let progress: Double?
 
     @State private var image: UIImage?
     private static let cache = NSCache<NSString, UIImage>()
@@ -487,9 +587,22 @@ private struct ChurchThumbnail: View {
                 }
             }
             .overlay {
-                if isOpening {
-                    AppTheme.background.opacity(0.6)
-                    ProgressView().tint(AppTheme.accent)
+                if let progress {
+                    AppTheme.background.opacity(0.88)
+                    VStack(spacing: 6) {
+                        ZStack {
+                            Circle().stroke(AppTheme.hairline, lineWidth: 3)
+                            Circle().trim(from: 0, to: progress)
+                                .stroke(AppTheme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                            Image(systemName: "xmark").font(.caption.weight(.bold))
+                        }
+                        .frame(width: 40, height: 40)
+                        Text(progress > 0 ? "\(Int(progress * 100))%" : "받는 중")
+                            .font(AppTheme.Typography.badge)
+                            .monospacedDigit()
+                    }
+                    .foregroundStyle(AppTheme.textPrimary)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous))

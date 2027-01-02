@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 // ============================================================
 // ChurchArchive — 송도청 드라이브 아카이브 상태 (업로드 큐 · 행사 · 사진 목록)
-// 저장 위치: ZAKAR 사진/연도/행사. 원본 화질 그대로 올린다.
+// 저장 위치: 송도청 공유 폴더의 분류/연도별 행사. 어느 분류인지는 서버가 정한다. 원본 화질 그대로 올린다.
 // ============================================================
 
 @MainActor
@@ -19,6 +19,8 @@ final class ChurchArchive: ObservableObject {
 
     struct Item: Identifiable {
         enum Status: Equatable { case waiting, uploading, done, failed(String) }
+        /// 올리는 중(uploading)의 세부 단계 — 0%에서 멈춘 것처럼 보이지 않게 글로 알려 준다
+        enum Stage { case preparing, sending, reconnecting, stopping }
         let id = UUID()
         let source: Source
         let eventName: String
@@ -26,6 +28,18 @@ final class ChurchArchive: ObservableObject {
         var name: String
         var progress = 0.0
         var status = Status.waiting
+        var stage = Stage.preparing
+        /// iCloud에서 원본을 받은 정도 (기기에 있는 원본이면 0에 머문다)
+        var prepared = 0.0
+
+        var stageText: String {
+            switch stage {
+            case .preparing: prepared > 0 ? "원본 받는 중 \(Int(prepared * 100))%" : "원본 준비 중"
+            case .sending: "올리는 중 \(Int(progress * 100))%"
+            case .reconnecting: "다시 연결하는 중"
+            case .stopping: "멈추는 중"
+            }
+        }
 
         var eventKey: String { "\(year)/\(eventName)" }
         /// 같은 행사에 올리는 같은 파일이면 같은 값
@@ -39,10 +53,14 @@ final class ChurchArchive: ObservableObject {
 
     @Published private(set) var queue: [Item] = []
     @Published private(set) var isUploading = false
+    /// 이번 올리기를 사용자가 멈췄는지
+    private(set) var wasStopped = false
     @Published private(set) var events: [ChurchEvent] = []
     @Published private(set) var isLoadingEvents = false
     @Published private(set) var hasLoadedEvents = false
     @Published var errorMessage: String?
+    /// 행사 목록을 불러오지 못한 이유만 담는다 (errorMessage에는 올리기 실패도 담긴다)
+    @Published private(set) var eventsError: String?
 
     let client: ChurchDriveClient
 
@@ -51,6 +69,7 @@ final class ChurchArchive: ObservableObject {
     }
 
     var doneCount: Int { queue.filter { $0.status == .done }.count }
+    var remainingCount: Int { queue.filter { $0.status == .waiting || $0.status == .uploading }.count }
     var hasFailures: Bool { queue.contains { if case .failed = $0.status { true } else { false } } }
 
     /// 행사 연도는 올리는 날이 아니라 가장 먼저 찍은 사진의 연도를 쓴다.
@@ -67,8 +86,11 @@ final class ChurchArchive: ObservableObject {
     /// 올리기 전 화면에 늘 보여 준다 (모든 플랫폼이 같은 문장).
     static let sharingNotice = "송도청 사용자 모두가 볼 수 있습니다. 잘못 올린 자료는 올린 사람과 관리자가 행사별 자료에서 지울 수 있습니다."
 
-    static func folderPreview(eventName: String, year: Int) -> String {
-        "송도청 드라이브 / ZAKAR 사진 / \(String(year)) / \(eventName.isEmpty ? "행사 이름" : eventName)"
+    /// 이미 있는 행사면 그 분류를 보여 준다. 새 행사의 분류는 서버가 이름을 보고 고르므로 미리 단정하지 않는다.
+    static func folderPreview(eventName: String, year: Int, events: [ChurchEvent]) -> String {
+        let name = eventName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let category = events.first { $0.name == name && $0.year == year }?.category
+        return "송도청 드라이브 / \(category ?? "이름에 맞는 분류") / \(String(year))년 \(name.isEmpty ? "행사 이름" : name)"
     }
 
     // MARK: - 목록
@@ -81,10 +103,12 @@ final class ChurchArchive: ObservableObject {
             events = try await client.events()
             hasLoadedEvents = true
             errorMessage = nil
+            eventsError = nil
         } catch is CancellationError {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
             errorMessage = error.localizedDescription
+            eventsError = errorMessage
         }
     }
 
@@ -119,8 +143,26 @@ final class ChurchArchive: ObservableObject {
         await run()
     }
 
+    /// 아직 올리지 않은 것을 목록에서 빼고, 올리던 것도 멈춘다. 이미 올라간 것은 그대로 둔다.
+    func stopRemaining() {
+        guard isUploading else { return }
+        wasStopped = true
+        queue.removeAll { $0.status == .waiting }
+        for (id, task) in running {
+            update(id) { $0.stage = .stopping }
+            task.cancel()
+        }
+    }
+
     func clearCompleted() {
         queue.removeAll { $0.status == .done }
+    }
+
+    /// 끝난 것과 올리지 못한 것을 모두 목록에서 뺀다. 드라이브와 휴대폰의 자료는 그대로 둔다.
+    func clearQueue() {
+        guard !isUploading else { return }
+        queue = []
+        errorMessage = eventsError
     }
 
     /// 동시에 올리는 파일 수 (모든 플랫폼이 같다). 더 늘리면 큰 영상에서 느린 회선이 끊긴다.
@@ -129,12 +171,14 @@ final class ChurchArchive: ObservableObject {
     private static let retryDelays: [Duration] = [.seconds(3), .seconds(10)]
     private var workers = 0
     private var inFlight: Set<String> = []
+    private var running: [UUID: Task<Void, Error>] = [:]
     private var eventIDs: [String: Task<String, Error>] = [:]
 
     /// 여러 개를 함께 올린다. 올리는 중에 추가된 항목도 이어서 처리한다.
     private func run() async {
         if workers == 0 {
             isUploading = true
+            wasStopped = false
             errorMessage = nil
             eventIDs = [:]
         }
@@ -150,10 +194,14 @@ final class ChurchArchive: ObservableObject {
         // 같은 파일을 두 번 고른 경우 동시에 올리면 서버가 중복을 알아채지 못한다. 앞의 것이 끝난 뒤 올린다.
         while let item = queue.first(where: { $0.status == .waiting && !inFlight.contains($0.fileKey) }) {
             inFlight.insert(item.fileKey)
-            update(item.id) { $0.status = .uploading }
+            update(item.id) { $0.status = .uploading; $0.stage = .preparing; $0.prepared = 0 }
+            let task = Task { try await upload(item) }
+            running[item.id] = task
             do {
-                try await upload(item)
+                try await task.value
                 update(item.id) { $0.status = .done; $0.progress = 1 }
+            } catch where task.isCancelled {
+                queue.removeAll { $0.id == item.id }
             } catch {
                 update(item.id) { $0.status = .failed(error.localizedDescription) }
                 if (error as? ChurchDriveError)?.stopsQueue == true || error is URLError {
@@ -163,6 +211,7 @@ final class ChurchArchive: ObservableObject {
                     errorMessage = error.localizedDescription
                 }
             }
+            running[item.id] = nil
             inFlight.remove(item.fileKey)
         }
         workers -= 1
@@ -184,15 +233,24 @@ final class ChurchArchive: ObservableObject {
         }
     }
 
-    private func withRetry(_ operation: () async throws -> Void) async throws {
+    private func withRetry(_ id: UUID, _ operation: () async throws -> Void) async throws {
+        setStage(.sending, id)
         for delay in Self.retryDelays {
             do {
                 return try await operation()
             } catch let error as URLError where error.code != .cancelled {
+                setStage(.reconnecting, id)
                 try await Task.sleep(for: delay)
+                update(id) { $0.progress = 0 }  // 처음부터 다시 보낸다
+                setStage(.sending, id)
             }
         }
         try await operation()
+    }
+
+    /// 멈추는 중으로 바뀐 항목은 그대로 둔다
+    private func setStage(_ stage: Item.Stage, _ id: UUID) {
+        update(id) { if $0.stage != .stopping { $0.stage = stage } }
     }
 
     private func upload(_ item: Item) async throws {
@@ -207,10 +265,14 @@ final class ChurchArchive: ObservableObject {
         }
         switch item.source {
         case .asset(let asset):
-            let original = try await Self.exportOriginal(asset)
+            let original = try await Self.exportOriginal(asset) { [weak self] value in
+                Task { @MainActor [weak self] in
+                    self?.update(id) { if value - $0.prepared >= 0.01 { $0.prepared = value } }
+                }
+            }
             defer { try? FileManager.default.removeItem(at: original.url) }
             update(id) { $0.name = original.name }
-            try await withRetry {
+            try await withRetry(id) {
                 try await client.upload(fileURL: original.url, name: original.name, contentType: original.contentType,
                                         takenAt: asset.creationDate, eventID: try await eventID(for: item), progress: progress)
             }
@@ -218,7 +280,7 @@ final class ChurchArchive: ObservableObject {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let takenAt = await Self.takenDate(of: url)
-            try await withRetry {
+            try await withRetry(id) {
                 try await client.upload(fileURL: url, name: url.lastPathComponent, contentType: Self.contentType(of: url),
                                         takenAt: takenAt, eventID: try await eventID(for: item), progress: progress)
             }
@@ -265,7 +327,7 @@ final class ChurchArchive: ObservableObject {
     private struct Original { let url: URL; let name: String; let contentType: String }
 
     /// 변환 없이 파일 그대로 꺼낸다. 편집한 사진은 편집된 전체 화질본을 쓴다.
-    private static func exportOriginal(_ asset: PHAsset) async throws -> Original {
+    private static func exportOriginal(_ asset: PHAsset, progress: @escaping @Sendable (Double) -> Void) async throws -> Original {
         let resources = PHAssetResource.assetResources(for: asset)
         let isVideo = asset.mediaType == .video
         let original = resources.first { $0.type == (isVideo ? .video : .photo) }
@@ -284,15 +346,59 @@ final class ChurchArchive: ObservableObject {
         let prefix = asset.creationDate.map { stamp.string(from: $0) + "_" } ?? ""
 
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let options = PHAssetResourceRequestOptions()
-        options.isNetworkAccessAllowed = true  // iCloud에만 있는 원본도 받는다
         do {
-            try await PHAssetResourceManager.default().writeData(for: resource, toFile: url, options: options)
+            try await ResourceExport().write(resource, to: url, progress: progress)
         } catch {
             try? FileManager.default.removeItem(at: url)
             throw error
         }
         return Original(url: url, name: "\(prefix)\(base).\(ext)",
                         contentType: type?.preferredMIMEType ?? (isVideo ? "video/quicktime" : "image/jpeg"))
+    }
+}
+
+/// 사진 원본을 파일로 쓴다. 시스템의 writeData는 시작하면 멈출 수 없어
+/// (큰 iCloud 영상이면 몇 분) 조각으로 받아 직접 쓴다.
+private nonisolated final class ResourceExport: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Void, Error>?
+    private var request: PHAssetResourceDataRequestID?
+    private var isCancelled = false
+
+    func write(_ resource: PHAssetResource, to url: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
+        try Data().write(to: url)
+        let file = try FileHandle(forWritingTo: url)
+        defer { try? file.close() }
+
+        let options = PHAssetResourceRequestOptions()
+        options.isNetworkAccessAllowed = true  // iCloud에만 있는 원본도 받는다
+        options.progressHandler = { progress($0) }
+
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                lock.withLock { self.continuation = continuation }
+                let request = PHAssetResourceManager.default().requestData(for: resource, options: options) { data in
+                    do { try file.write(contentsOf: data) } catch { self.finish(error) }  // 저장 공간 부족 등
+                } completionHandler: { error in
+                    self.finish(error)
+                }
+                let alreadyCancelled = lock.withLock { self.request = request; return isCancelled }
+                if alreadyCancelled { cancel() }
+            }
+        } onCancel: {
+            cancel()
+        }
+    }
+
+    private func cancel() {
+        let request = lock.withLock { isCancelled = true; return self.request }
+        if let request { PHAssetResourceManager.default().cancelDataRequest(request) }
+        finish(CancellationError())
+    }
+
+    /// 완료·실패·취소 가운데 먼저 온 하나만 전한다
+    private func finish(_ error: Error?) {
+        let waiting = lock.withLock { defer { continuation = nil }; return continuation }
+        if let error { waiting?.resume(throwing: error) } else { waiting?.resume() }
     }
 }

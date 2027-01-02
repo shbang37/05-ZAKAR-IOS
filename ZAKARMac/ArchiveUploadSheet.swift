@@ -153,7 +153,7 @@ struct ArchiveUploadSheet: View {
                 .fixedSize()
             }
 
-            Text(ChurchArchive.folderPreview(eventName: trimmedName, year: year))
+            Text(ChurchArchive.folderPreview(eventName: trimmedName, year: year, events: archive.events))
                 .font(.caption)
                 .foregroundStyle(AppTheme.textSecondary)
 

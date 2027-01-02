@@ -38,6 +38,8 @@ struct VideoPickerView: View {
                             .tint(AppTheme.textSecondary)
                             .foregroundStyle(AppTheme.textSecondary)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else if photoManager.isAccessDenied {
+                        PhotoAccessNotice().frame(maxHeight: .infinity)
                     } else if videoAssets.isEmpty {
                         emptyStateView
                     } else {
@@ -207,6 +209,9 @@ struct VideoPickerView: View {
             }
             .contentShape(Rectangle())
         }
+        .buttonStyle(.pressPhoto)
+        .accessibilityLabel(asset.spokenName)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .clipShape(Rectangle())
     }
     
@@ -283,25 +288,7 @@ struct VideoPickerView: View {
     }
     
     private var uploadButtonCard: some View {
-        Button {
-            Task {
-                await startUpload()
-            }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.up.to.line")
-                    .font(.system(size: 15, weight: .semibold))
-                Text("\(selectedAssets.count)개 업로드 시작")
-                    .font(AppTheme.Typography.headline.weight(.semibold))
-            }
-            // 비활성일 땐 흐린 골드 대신 떠 있는 면 + 약한 글자
-            .foregroundStyle(eventName.isEmpty ? AppTheme.textTertiary : AppTheme.onAccent)
-            .frame(maxWidth: .infinity)
-            .frame(height: 52)
-            .background(eventName.isEmpty ? AppTheme.elevated : AppTheme.accent)
-            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
-        }
-        .disabled(eventName.isEmpty)
+        UploadStartButton(title: "\(selectedAssets.count)개 업로드 시작", eventName: $eventName) { await startUpload() }
     }
     
     // MARK: - Helper Functions

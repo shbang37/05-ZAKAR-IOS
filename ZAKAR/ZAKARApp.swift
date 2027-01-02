@@ -141,6 +141,7 @@ struct SplashView: View {
             .opacity(opacity)
         }
         .preferredColorScheme(.dark)
+        .stillWhenMotionReduced()
         .onAppear {
             print("🟣 ZAKAR Log: SplashView.onAppear - SplashView appeared")
             withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {

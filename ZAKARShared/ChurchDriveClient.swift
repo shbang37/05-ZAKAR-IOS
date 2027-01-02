@@ -10,6 +10,8 @@ nonisolated struct ChurchEvent: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     let year: Int
+    /// 이 행사가 들어 있는 분류 폴더 (예전 서버는 보내지 않는다)
+    var category: String?
 }
 
 nonisolated struct ChurchFile: Codable, Identifiable, Hashable, Sendable {
@@ -71,8 +73,10 @@ nonisolated struct ChurchDriveClient: Sendable {
     }
 
     /// 원본을 임시 폴더에 내려받는다. 다 쓴 뒤 상위 폴더째 지우면 된다.
-    func download(_ file: ChurchFile) async throws -> URL {
-        let (temp, response) = try await session.download(for: try await request("files/\(file.id)/content"))
+    func download(_ file: ChurchFile, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> URL {
+        let (temp, response) = try await session.download(
+            for: try await request("files/\(file.id)/content"), delegate: DownloadProgress(size: file.size, progress)
+        )
         if (response as? HTTPURLResponse)?.statusCode != 200 {
             let data = try? Data(contentsOf: temp)
             try? FileManager.default.removeItem(at: temp)
@@ -168,6 +172,25 @@ nonisolated struct ChurchDriveClient: Sendable {
         guard status != 200 else { return }
         let message = (try? JSONDecoder().decode(Failure.self, from: data))?.message
         throw ChurchDriveError(status: status, message: message ?? "드라이브 서버에 연결하지 못했습니다. (\(status))")
+    }
+}
+
+/// async 내려받기는 didWriteData를 부르지 않으므로 받은 크기를 직접 지켜본다.
+private nonisolated final class DownloadProgress: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    private let size: Int64
+    private let report: @Sendable (Double) -> Void
+    private var observation: NSKeyValueObservation?
+
+    init(size: Int64, _ report: @escaping @Sendable (Double) -> Void) {
+        self.size = size
+        self.report = report
+    }
+
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        guard size > 0 else { return }
+        observation = task.observe(\.countOfBytesReceived) { [size, report] task, _ in
+            report(min(Double(task.countOfBytesReceived) / Double(size), 1))
+        }
     }
 }
 

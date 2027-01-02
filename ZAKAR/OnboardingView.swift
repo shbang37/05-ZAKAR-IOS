@@ -37,6 +37,7 @@ struct OnboardingView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .stillWhenMotionReduced()
         .onAppear {
             // 주의: authorizationStatus(for:)는 첫 실행 시 자동으로 권한 다이얼로그를 트리거할 수 있음
             // 따라서 권한 상태만 확인하고, 실제 요청은 사용자가 버튼을 눌렀을 때만 수행
@@ -75,6 +76,7 @@ struct OnboardingView: View {
                     .background(AppTheme.elevated)
                     .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                 }
+                .buttonStyle(.press)
             }
             // 마지막 페이지 버튼은 OnboardingPermissionPage 내부에서 처리
         }
@@ -823,6 +825,7 @@ struct OnboardingPermissionPage: View {
                             .background(AppTheme.accent)
                             .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                     }
+                    .buttonStyle(.press)
                     .padding(.horizontal, 24)
                 } else if permissionStatus == .denied || permissionStatus == .restricted {
                     // 권한 거부됨 → 설정으로 이동
@@ -839,6 +842,19 @@ struct OnboardingPermissionPage: View {
                         .background(AppTheme.accent)
                         .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                     }
+                    .buttonStyle(.press)
+                    .padding(.horizontal, 24)
+
+                    // 행사 자료는 사진 접근 없이도 볼 수 있으므로 막지 않는다.
+                    // (아직 묻지 않은 상태에서는 두지 않는다 — iOS 권한 창을 먼저 보여 줘야 심사를 통과한다)
+                    Button(action: onFinish) {
+                        Text("나중에 하기")
+                            .font(AppTheme.Typography.body.weight(.semibold))
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.press)
                     .padding(.horizontal, 24)
                 } else {
                     // 권한 미결정 → "계속" 버튼 (사용자가 직접 눌러야 권한 요청)
@@ -859,6 +875,7 @@ struct OnboardingPermissionPage: View {
                         .background(AppTheme.accent)
                         .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                     }
+                    .buttonStyle(.press)
                     .disabled(isRequesting)
                     .padding(.horizontal, 24)
                 }
@@ -893,7 +910,7 @@ struct OnboardingPermissionPage: View {
         case .authorized, .limited:
             return "사진 접근 권한이 허용되었어요.\n이제 ZAKAR를 바로 시작할 수 있습니다."
         case .denied, .restricted:
-            return "설정 > 개인정보 보호 > 사진에서\n접근을 허용해주세요."
+            return "사진을 정리하거나 올리려면 접근을 허용해 주세요.\n행사 자료만 보려면 나중에 해도 됩니다."
         default:
             return "유사 사진 분석과 앨범 정리를 위해\n사진 접근 권한이 필요합니다."
         }

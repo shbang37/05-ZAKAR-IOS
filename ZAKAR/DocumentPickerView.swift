@@ -96,6 +96,7 @@ struct DocumentPickerView: View {
                     .background(AppTheme.accent)
                     .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
             }
+            .buttonStyle(.press)
             
             Spacer()
         }
@@ -130,6 +131,7 @@ struct DocumentPickerView: View {
                 .background(AppTheme.elevated)
                 .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
             }
+            .buttonStyle(.press)
         }
     }
     
@@ -209,25 +211,7 @@ struct DocumentPickerView: View {
     }
     
     private var uploadButton: some View {
-        Button {
-            Task {
-                await startUpload()
-            }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.up.to.line")
-                    .font(.system(size: 15, weight: .semibold))
-                Text("\(selectedURLs.count)개 파일 업로드 시작")
-                    .font(AppTheme.Typography.headline.weight(.semibold))
-            }
-            // 비활성일 땐 흐린 골드 대신 떠 있는 면 + 약한 글자
-            .foregroundStyle(eventName.isEmpty ? AppTheme.textTertiary : AppTheme.onAccent)
-            .frame(maxWidth: .infinity)
-            .frame(height: 52)
-            .background(eventName.isEmpty ? AppTheme.elevated : AppTheme.accent)
-            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
-        }
-        .disabled(eventName.isEmpty)
+        UploadStartButton(title: "\(selectedURLs.count)개 파일 업로드 시작", eventName: $eventName) { await startUpload() }
     }
     
     private func iconForFile(_ url: URL) -> String {

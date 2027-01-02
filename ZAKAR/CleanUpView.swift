@@ -13,11 +13,16 @@ struct CleanUpView: View {
     @Binding var trashAlbum: [PHAsset]
     let photoManager: PhotoManager
     var onFinishGroup: (() -> Void)? = nil
+    /// 이 화면이 닫힌 뒤, 연 화면이 휴지통을 띄운다
+    let onOpenTrash: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
     @State private var currentIndex: Int
     @State private var currentUIImage: UIImage?
     @State private var offset: CGSize = .zero
     @State private var isImportant: Bool = false
+    /// 즐겨찾기를 직접 바꿨을 때만 하트가 튀게 하는 횟수 (다른 사진으로 넘어갈 때는 튀지 않는다)
+    @State private var heartBounce = 0
     /// 카드가 휴지통으로 날아가 다음 카드가 자리 잡을 때까지 true — 이 사이 입력을 막아
     /// 날아간 사진 대신 다음 사진이 휴지통에 들어가는 일을 막는다
     @State private var isTransitioning = false
@@ -69,13 +74,14 @@ struct CleanUpView: View {
     @State private var userAlbums: [PHAssetCollection] = []
 
     // [수정] init 메서드의 trashAlbum 타입 변경
-    init(photos: [PHAsset], startIndex: Int, isPresented: Binding<Bool>, trashAlbum: Binding<[PHAsset]>, photoManager: PhotoManager, onFinishGroup: (() -> Void)? = nil) {
+    init(photos: [PHAsset], startIndex: Int, isPresented: Binding<Bool>, trashAlbum: Binding<[PHAsset]>, photoManager: PhotoManager, onFinishGroup: (() -> Void)? = nil, onOpenTrash: @escaping () -> Void) {
         self.photos = photos
         self.startIndex = startIndex
         self._isPresented = isPresented
         self._trashAlbum = trashAlbum
         self.photoManager = photoManager
         self.onFinishGroup = onFinishGroup
+        self.onOpenTrash = onOpenTrash
         self._currentIndex = State(initialValue: photos.indices.contains(startIndex) ? startIndex : 0)
     }
 
@@ -106,10 +112,15 @@ struct CleanUpView: View {
             VStack {
                 // 1. 상단 정보 헤더
                 HStack(alignment: .center) {
-                    Button("닫기") { isPresented = false }
-                        .font(AppTheme.Typography.headline)
-                        .foregroundStyle(AppTheme.textPrimary)
-                        .frame(width: 60, height: 44, alignment: .leading)
+                    Button { isPresented = false } label: {
+                        Text("닫기")
+                            .font(AppTheme.Typography.headline)
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .frame(minWidth: 60, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
                     
                     Spacer()
                     
@@ -131,6 +142,7 @@ struct CleanUpView: View {
                     Button { toggleFavorite() } label: {
                         Image(systemName: isImportant ? "heart.fill" : "heart")
                             .font(.system(size: 20, weight: .medium))
+                            .symbolEffect(.bounce, value: reduceMotion ? 0 : heartBounce)
                             .foregroundStyle(AppTheme.accent)
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
@@ -151,12 +163,11 @@ struct CleanUpView: View {
                     
                     // 상단 헤더의 가장 오른쪽에 배치
                     TrashBucketButton(count: trashAlbum.count) {
-                        print("ZAKAR Log: CleanUpView - TrashBucketButton clicked, closing and opening trash")
-                        // 1. 현재 창을 닫음
-                        self.isPresented = false
-
-                        // 2. 부모 뷰(ContentView)에게 휴지통을 열라고 신호를 보냄
-                        NotificationCenter.default.post(name: NSNotification.Name("OpenTrash"), object: nil)
+                        isPresented = false
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(400))  // 닫히는 중에는 다른 화면을 띄울 수 없다
+                            onOpenTrash()
+                        }
                     }
                     // 카드가 날아갈 목적지 좌표 캡처
                     .background(
@@ -298,7 +309,9 @@ struct CleanUpView: View {
                             .accessibilityElement()
                             .accessibilityLabel(cardAccessibilityLabel)
                             .accessibilityHint("위로 쓸어 올리면 휴지통, 아래로 내리면 즐겨찾기입니다. 동작 메뉴에서도 고를 수 있어요.")
-                            .accessibilityAction(named: "휴지통으로") { flyToTrash() }
+                            .accessibilityAction(named: isInTrash ? "휴지통에서 꺼내기" : "휴지통으로") {
+                                if isInTrash { takeOutOfTrash() } else { flyToTrash() }
+                            }
                             .accessibilityAction(named: isImportant ? "즐겨찾기 해제" : "즐겨찾기") { toggleFavorite() }
                             .accessibilityAction(named: "다음 사진") { changePhoto(next: true) }
                             .accessibilityAction(named: "이전 사진") { changePhoto(next: false) }
@@ -354,11 +367,31 @@ struct CleanUpView: View {
 
                 // 하단: 조작 안내 + 앨범에 넣기
                 VStack(spacing: 12) {
-                    Text("위로 밀면 휴지통 · 아래로 밀면 즐겨찾기 · 좌우로 넘기기")
-                        .font(AppTheme.Typography.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .accessibilityHidden(true)  // 카드의 VoiceOver 힌트가 같은 내용을 알려 준다
+                    Group {
+                        if isInTrash {
+                            HStack(spacing: 4) {
+                                Image(systemName: "trash.fill").foregroundStyle(AppTheme.destructive)
+                                Text("휴지통에 넣은 사진이에요")
+                                Button(action: takeOutOfTrash) {
+                                    Text("꺼내기")
+                                        .fontWeight(.bold)
+                                        .foregroundStyle(AppTheme.accent)
+                                        .padding(.horizontal, 8)
+                                        .frame(minHeight: 44)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.press)
+                                .disabled(isTransitioning)
+                            }
+                        } else {
+                            Text("위로 밀면 휴지통 · 아래로 밀면 즐겨찾기 · 좌우로 넘기기")
+                                .multilineTextAlignment(.center)
+                                .accessibilityHidden(true)  // 카드의 VoiceOver 힌트가 같은 내용을 알려 준다
+                        }
+                    }
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .frame(minHeight: 44)
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("앨범에 넣기")
@@ -374,6 +407,7 @@ struct CleanUpView: View {
                                         albumChip(title: album.localizedTitle ?? "앨범",
                                                   isLastUsed: album.localIdentifier == lastUsedAlbum?.localIdentifier)
                                     }
+                                    .buttonStyle(.press)
                                     .onDrag {
                                         // 드래그 시작
                                         self.draggedAlbum = album
@@ -402,6 +436,7 @@ struct CleanUpView: View {
                                                 .stroke(AppTheme.hairline, lineWidth: 1)
                                         )
                                 }
+                                .buttonStyle(.press)
                                 .accessibilityLabel("새 앨범에 넣기")
                             }
                         }
@@ -410,6 +445,8 @@ struct CleanUpView: View {
                 .padding(.horizontal)
                 .padding(.bottom, 20)
             }
+            // 안내 줄 자리에 떠서 앨범 버튼을 가리지 않는다
+            .toastHost(bottom: 100)
             } // else (photos not empty)
         }
         .alert("앨범에 추가", isPresented: $showAddToAlbumAlert) {
@@ -420,18 +457,14 @@ struct CleanUpView: View {
                 guard !name.isEmpty, photos.indices.contains(currentIndex) else { return }
                 let asset = photos[currentIndex]
                 photoManager.fetchOrCreateAlbum(named: name) { collection in
-                    guard let collection = collection else { return }
-                    Task { @MainActor in
-                        self.lastUsedAlbum = collection
-                        if !self.userAlbums.contains(where: { $0.localIdentifier == collection.localIdentifier }) {
-                            self.userAlbums.insert(collection, at: 0)
-                        }
+                    guard let collection = collection else {
+                        ToastCenter.shared.show("앨범을 만들지 못했습니다", isFailure: true)
+                        return
                     }
-                    photoManager.addAssets([asset], toAlbum: collection) { success in
-                        if success {
-                            Task { @MainActor in self.changePhoto(next: true) }
-                        }
+                    if !self.userAlbums.contains(where: { $0.localIdentifier == collection.localIdentifier }) {
+                        self.userAlbums.insert(collection, at: 0)
                     }
+                    add(asset, to: collection)
                 }
             }
         } message: {
@@ -513,7 +546,7 @@ struct CleanUpView: View {
 
     /// 휴지통 방향 진행 시 던지는 듯한 시계방향 기울기
     private var dragRotation: Double {
-        guard trashProgress > 0 else { return 0 }
+        guard trashProgress > 0, !reduceMotion else { return 0 }
         return Double(trashProgress) * 14.0
     }
 
@@ -529,6 +562,7 @@ struct CleanUpView: View {
 
     /// 드래그 의도에 따른 카드 테두리 색 — 휴지통 쪽은 삭제 색, 즐겨찾기 쪽은 골드, 평소엔 옅은 선
     private var cardBorderColor: Color {
+        if isInTrash && !isTransitioning { return AppTheme.destructive.opacity(0.8) }
         if trashProgress > 0 {
             return AppTheme.destructive.opacity(0.15 + trashProgress * 0.65)
         }
@@ -550,6 +584,7 @@ struct CleanUpView: View {
             .opacity(isOn ? 1.0 : 0.0)
             .scaleEffect(isOn ? 1.0 : 0.5)
             .animation(AppTheme.Motion.quick, value: isOn)
+            .id(currentIndex)  // 사라지는 움직임이 다음 사진 위로 이어지지 않게 한다
     }
 
     /// 앨범 버튼 — 마지막에 넣은 앨범만 골드로 표시
@@ -657,7 +692,7 @@ struct CleanUpView: View {
         // 캐시에 다음 사진이 있으면 뒤에서 나타나는 카드로 미리 표시
         if let cached = imageCache[nextIndex] {
             nextCardUIImage = cached
-            nextCardScale = 0.88
+            nextCardScale = restScale
             nextCardOpacity = 0.6
             nextCardVisible = true
         }
@@ -665,7 +700,7 @@ struct CleanUpView: View {
         // 현재 카드 퇴장 + 뒤 카드 등장 동시 애니메이션
         withAnimation(.easeIn(duration: 0.18)) {
             imageOpacity = 0.0
-            imageScale = 0.85
+            imageScale = reduceMotion ? 1 : 0.85
             if nextCardVisible {
                 nextCardScale = 1.0
                 nextCardOpacity = 1.0
@@ -715,9 +750,12 @@ struct CleanUpView: View {
             // 로딩 대기: 빈 상태로 페이드인하지 않고,
             // 이미지 도착 시점에 loadImgWithPreview가 등장 애니메이션을 실행
             imageOpacity = 0.0
-            imageScale = 0.88
+            imageScale = restScale
         }
     }
+
+    /// 기다리는 다음 카드의 크기 — '동작 줄이기'에서는 커지지 않고 흐려지며 나타난다
+    private var restScale: CGFloat { reduceMotion ? 1 : 0.88 }
 
     private func resetPosition() {
         dragIntent = .undecided
@@ -756,11 +794,12 @@ struct CleanUpView: View {
 
         // 날아가는 동안 다음 사진이 뒤에서 함께 올라온다 — 다 들어간 뒤에 나오던 0.18초 빈틈을 없앤다
         // (미리 불러온 사진이 있을 때만. 없으면 예전처럼 도착 뒤 넘김)
+        let thrownIndex = currentIndex
         let nextIndex = currentIndex + 1
         let nextRises = photos.indices.contains(nextIndex) && imageCache[nextIndex] != nil
         if nextRises, let cached = imageCache[nextIndex] {
             nextCardUIImage = cached
-            nextCardScale = 0.94
+            nextCardScale = reduceMotion ? 1 : 0.94
             nextCardOpacity = 0.7
             nextCardVisible = true
             withAnimation(AppTheme.Motion.cardMove) {
@@ -769,14 +808,18 @@ struct CleanUpView: View {
             }
         }
 
-        withAnimation(AppTheme.Motion.flyToTrash(initialVelocity: initialVelocity)) {
-            offset = target
-            trashProgress = 1.0
-            imageScale = 0.05
-        }
-        // 이동 후반부에 페이드아웃 (버튼 안으로 사라지는 느낌)
-        withAnimation(.easeIn(duration: 0.15).delay(0.18)) {
-            imageOpacity = 0
+        if reduceMotion {
+            withAnimation(.easeOut(duration: 0.2)) { imageOpacity = 0 }
+        } else {
+            withAnimation(AppTheme.Motion.flyToTrash(initialVelocity: initialVelocity)) {
+                offset = target
+                trashProgress = 1.0
+                imageScale = 0.05
+            }
+            // 이동 후반부에 페이드아웃 (버튼 안으로 사라지는 느낌)
+            withAnimation(.easeIn(duration: 0.15).delay(0.18)) {
+                imageOpacity = 0
+            }
         }
 
         Task {
@@ -785,10 +828,10 @@ struct CleanUpView: View {
                 // 도착 순간: 묵직한 햅틱 + trashAlbum 증가로 버튼 팝 애니메이션 발동
                 UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
                 if !trashAlbum.contains(where: { $0.localIdentifier == asset.localIdentifier }) {
-                    print("ZAKAR Log: CleanUpView - Adding to trash, total count will be: \(trashAlbum.count + 1)")
                     trashAlbum.append(asset)
+                    ToastCenter.shared.show("휴지통으로 옮겼어요", actionTitle: "되돌리기") { undoTrash(asset, at: thrownIndex) }
                 } else {
-                    print("ZAKAR Log: CleanUpView - Photo already in trash")
+                    ToastCenter.shared.show("이미 휴지통에 있는 사진이에요")
                 }
                 // 상태 초기화 후 다음 사진으로
                 trashProgress = 0.0
@@ -800,6 +843,46 @@ struct CleanUpView: View {
                     changePhoto(next: true)
                 }
             }
+        }
+    }
+
+    private var isInTrash: Bool {
+        guard photos.indices.contains(currentIndex) else { return false }
+        let id = photos[currentIndex].localIdentifier
+        return trashAlbum.contains { $0.localIdentifier == id }
+    }
+
+    private func takeOutOfTrash() {
+        guard photos.indices.contains(currentIndex), !isTransitioning else { return }
+        let id = photos[currentIndex].localIdentifier
+        trashAlbum.removeAll { $0.localIdentifier == id }
+        ToastCenter.shared.show("휴지통에서 꺼냈어요")
+    }
+
+    /// 휴지통에서 꺼내고 그 사진으로 돌아간다 — 휴지통 버튼에서 카드 자리로 되돌아 나온다.
+    /// 그룹이 끝나 이 화면이 이미 닫혔다면 휴지통에서 꺼내기만 한다.
+    private func undoTrash(_ asset: PHAsset, at index: Int) {
+        trashAlbum.removeAll { $0.localIdentifier == asset.localIdentifier }
+        ToastCenter.shared.show("되돌렸어요")
+        guard isPresented, photos.indices.contains(index), !isTransitioning else { return }
+
+        commitPhoto(at: index)
+        guard currentUIImage != nil else { return }  // 아직 불러오는 중이면 도착할 때 나타난다
+        isTransitioning = true
+        imageOpacity = 0
+        if !reduceMotion {
+            offset = flyTargetOffset
+            imageScale = 0.05
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(30))  // 시작 위치가 먼저 그려지게 한다
+            withAnimation(AppTheme.Motion.cardMove) {
+                offset = .zero
+                imageScale = 1
+                imageOpacity = 1
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+            isTransitioning = false
         }
     }
 
@@ -964,11 +1047,17 @@ struct CleanUpView: View {
         }) { success, _ in
             if success {
                 Task { @MainActor in
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    self.heartBounce += 1
                     self.favoriteOverrides[asset.localIdentifier] = newValue
                     if self.photos.indices.contains(self.currentIndex),
                        self.photos[self.currentIndex].localIdentifier == asset.localIdentifier {
                         self.isImportant = newValue
                     }
+                }
+            } else {
+                Task { @MainActor in
+                    ToastCenter.shared.show("즐겨찾기를 바꾸지 못했습니다", isFailure: true)
                 }
             }
         }
@@ -991,10 +1080,7 @@ struct CleanUpView: View {
             parts.append(formatDate(date))
         }
         if isImportant { parts.append("즐겨찾기") }
-        if photos.indices.contains(currentIndex),
-           trashAlbum.contains(where: { $0.localIdentifier == photos[currentIndex].localIdentifier }) {
-            parts.append("휴지통에 있음")
-        }
+        if isInTrash { parts.append("휴지통에 있음") }
         return parts.joined(separator: ", ")
     }
     
@@ -1028,14 +1114,22 @@ struct CleanUpView: View {
     
     private func addCurrentPhoto(to album: PHAssetCollection) {
         guard photos.indices.contains(currentIndex), !isTransitioning else { return }
-        let asset = photos[currentIndex]
+        add(photos[currentIndex], to: album)
+    }
+
+    private func add(_ asset: PHAsset, to album: PHAssetCollection) {
+        let name = album.localizedTitle ?? "앨범"
         photoManager.addAssets([asset], toAlbum: album) { success in
-            if success {
-                Task { @MainActor in
-                    self.lastUsedAlbum = album
-                    self.changePhoto(next: true)
-                }
+            guard success else {
+                ToastCenter.shared.show("'\(name)' 앨범에 넣지 못했습니다", isFailure: true)
+                return
             }
+            self.lastUsedAlbum = album
+            ToastCenter.shared.show("'\(name)' 앨범에 넣었어요")
+            // 넣는 사이 다른 사진으로 넘어갔으면 한 장 더 넘기지 않는다
+            guard !self.isTransitioning, self.photos.indices.contains(self.currentIndex),
+                  self.photos[self.currentIndex].localIdentifier == asset.localIdentifier else { return }
+            self.changePhoto(next: true)
         }
     }
     
@@ -1075,6 +1169,8 @@ struct CleanUpView: View {
         if let url = exportedURL {
             self.shareItems = [url]
             self.showShareSheet = true
+        } else {
+            ToastCenter.shared.show("사진을 꺼내지 못했습니다. 인터넷 연결을 확인해 주세요.", isFailure: true)
         }
     }
 }

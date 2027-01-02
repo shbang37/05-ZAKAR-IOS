@@ -314,6 +314,7 @@ struct LoginView: View {
             .background(isFormValid ? AppTheme.accent : AppTheme.elevated)
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
         }
+        .buttonStyle(.press)
         .disabled(!isFormValid || auth.isLoading)
     }
 

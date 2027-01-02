@@ -20,37 +20,49 @@ struct SimilarityGroupRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Text(title)
-                    .font(AppTheme.Typography.headline)
-                    .foregroundStyle(AppTheme.textPrimary)
+        VStack(alignment: .leading, spacing: 0) {
+            // 화살표가 있는 줄이므로 줄 전체가 눌린다 — 첫 사진부터 정리
+            Button { onImageTap(0) } label: {
+                HStack(spacing: 8) {
+                    Text(title)
+                        .font(AppTheme.Typography.headline)
+                        .foregroundStyle(AppTheme.textPrimary)
 
-                Spacer()
+                    Spacer()
 
-                Text("\(group.count)장")
-                    .font(AppTheme.Typography.caption)
-                    .foregroundStyle(AppTheme.textSecondary)
-                    .monospacedDigit()
+                    Text("\(group.count)장")
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .monospacedDigit()
 
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(AppTheme.textTertiary)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.press)
+            .accessibilityLabel("\(title), \(group.count)장 정리하기")
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(Array(group.enumerated()), id: \.element.localIdentifier) { index, asset in
                         // 썸네일 개별 그림자 금지 — 행당 썸네일 수 × 행 수만큼
                         // 오프스크린 렌더링이 쌓여 리스트 스크롤이 끊김
-                        AssetThumbnail(asset: asset, size: ThumbnailCache.rowSize)
-                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous))
-                            .onTapGesture { onImageTap(index) }
+                        Button { onImageTap(index) } label: {
+                            AssetThumbnail(asset: asset, size: ThumbnailCache.rowSize)
+                                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.thumbnail, style: .continuous))
+                        }
+                        .buttonStyle(.pressPhoto)
+                        .accessibilityLabel(asset.spokenName)
                     }
                 }
             }
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 16)
         // GlassCard(Material 블러 + 그림자)는 행마다 오프스크린 렌더링을 강제해
         // 그룹이 수십 개일 때 스크롤이 끊김 — 불투명 카드 면 한 겹으로
         .background(
@@ -202,6 +214,7 @@ struct TrashView: View {
                         }
                     }
                     .frame(maxHeight: .infinity)
+                    .toastHost(bottom: 12)
 
                     if !trashAssets.isEmpty {
                         Text("아직 휴대폰에 남아 있어요. '완전히 삭제'를 눌러야 지워집니다.")
@@ -210,8 +223,8 @@ struct TrashView: View {
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 8)
+                        actionBar
                     }
-                    actionBar
                 }
             }
             .navigationTitle("휴지통")
@@ -262,33 +275,31 @@ struct TrashView: View {
                 ForEach(trashAssets, id: \.localIdentifier) { asset in
                     // localIdentifier 기반 선택 체크 (포인터 동일성 문제 방지)
                     let isSelected = selectedIDs.contains(asset.localIdentifier)
-                    ZStack(alignment: .topTrailing) {
-                        AssetThumbnail(asset: asset, size: 110)
-                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous)
-                                    .stroke(isSelected ? AppTheme.accent : Color.clear, lineWidth: 2)
-                            )
-                            .opacity(isSelected ? 0.75 : 1.0)
-                            .onTapGesture {
-                                withAnimation(.easeInOut(duration: 0.15)) {
-                                    if isSelected { selectedIDs.remove(asset.localIdentifier) }
-                                    else { selectedIDs.insert(asset.localIdentifier) }
-                                }
-                            }
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            if isSelected { selectedIDs.remove(asset.localIdentifier) }
+                            else { selectedIDs.insert(asset.localIdentifier) }
+                        }
+                    } label: {
+                        ZStack(alignment: .topTrailing) {
+                            AssetThumbnail(asset: asset, size: 110)
+                                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous)
+                                        .stroke(isSelected ? AppTheme.accent : Color.clear, lineWidth: 2)
+                                )
+                                .opacity(isSelected ? 0.75 : 1.0)
 
-                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(isSelected ? AppTheme.accent : AppTheme.textPrimary.opacity(0.7))
-                            .shadow(color: .black.opacity(0.5), radius: 3)
-                            .padding(6)
+                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 20, weight: .semibold))
+                                .foregroundStyle(isSelected ? AppTheme.accent : AppTheme.textPrimary.opacity(0.7))
+                                .shadow(color: .black.opacity(0.5), radius: 3)
+                                .padding(6)
+                        }
                     }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(asset.creationDate.map { "\($0.formatted(date: .long, time: .shortened)) 사진" } ?? "사진")
-                    .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-                    .accessibilityAction {
-                        if isSelected { selectedIDs.remove(asset.localIdentifier) } else { selectedIDs.insert(asset.localIdentifier) }
-                    }
+                    .buttonStyle(.pressPhoto)
+                    .accessibilityLabel(asset.spokenName)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
             .padding(8)
@@ -300,24 +311,15 @@ struct TrashView: View {
             let hasSelection = !selectedIDs.isEmpty
             let restoreLabel = hasSelection ? "\(selectedIDs.count)장 복원" : "모두 복원"
 
-            Button(restoreLabel) {
-                // 탭 시점에 현재 상태로 대상 계산 (렌더 시점 캡처 문제 방지)
-                let idsToRemove = hasSelection
-                    ? selectedIDs
-                    : Set(trashAssets.map { $0.localIdentifier })
-                trashAssets.removeAll { idsToRemove.contains($0.localIdentifier) }
-                selectedIDs.removeAll()
+            Button {
+                restore(hasSelection ? selectedIDs : Set(trashAssets.map(\.localIdentifier)))
+            } label: {
+                actionLabel(restoreLabel, color: AppTheme.textPrimary, fill: AppTheme.elevated)
             }
-            .font(AppTheme.Typography.body.weight(.medium))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background(AppTheme.elevated)
-            .foregroundStyle(AppTheme.textPrimary)
-            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
-            .disabled(trashAssets.isEmpty)
+            .buttonStyle(.press)
 
             let deleteLabel = hasSelection ? "\(selectedIDs.count)장 완전히 삭제" : "모두 완전히 삭제"
-            Button(deleteLabel) {
+            Button {
                 // 탭 시점에 현재 trashAssets 기준으로 대상 재계산
                 let targets = hasSelection
                     ? trashAssets.filter { selectedIDs.contains($0.localIdentifier) }
@@ -344,18 +346,39 @@ struct TrashView: View {
                         if trashAssets.isEmpty { dismiss() }
                     }
                 }
+            } label: {
+                actionLabel(deleteLabel, color: AppTheme.onAccent, fill: AppTheme.destructive)
             }
-            .font(AppTheme.Typography.body.weight(.medium))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background(trashAssets.isEmpty ? AppTheme.card : AppTheme.destructive)
-            .foregroundStyle(trashAssets.isEmpty ? AppTheme.textTertiary : AppTheme.onAccent)
-            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
-            .disabled(trashAssets.isEmpty)
+            .buttonStyle(.press)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .background(AppTheme.card)
+    }
+
+    /// 크기와 면을 버튼 안에 두어 글자뿐 아니라 보이는 면 전체가 눌리게 한다
+    private func actionLabel(_ title: String, color: Color, fill: Color) -> some View {
+        Text(title)
+            .font(AppTheme.Typography.body.weight(.medium))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(color)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(fill, in: RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
+    }
+
+    private func restore(_ ids: Set<String>) {
+        let before = trashAssets
+        trashAssets.removeAll { ids.contains($0.localIdentifier) }
+        selectedIDs.removeAll()
+        let trash = $trashAssets
+        ToastCenter.shared.show("\(ids.count)장을 휴지통에서 꺼냈어요", actionTitle: "되돌리기") {
+            // 그사이 완전히 지우거나 새로 넣은 사진은 그대로 두고, 꺼낸 것만 제자리에 돌려놓는다
+            let now = trash.wrappedValue
+            let nowIDs = Set(now.map(\.localIdentifier)), beforeIDs = Set(before.map(\.localIdentifier))
+            trash.wrappedValue = before.filter { ids.contains($0.localIdentifier) || nowIDs.contains($0.localIdentifier) }
+                + now.filter { !beforeIDs.contains($0.localIdentifier) }
+        }
     }
 }
 

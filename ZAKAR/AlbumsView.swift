@@ -4,7 +4,7 @@ import Photos
 struct AlbumsView: View {
     @State private var albums: [PHAssetCollection] = []
     @State private var smartAlbums: [PHAssetCollection] = []
-    @State private var isAuthorized = false
+    @State private var isDenied = false
 
     var body: some View {
         NavigationView {
@@ -13,6 +13,8 @@ struct AlbumsView: View {
                 
                 ScrollView {
                     VStack(spacing: 24) {
+                        if isDenied { PhotoAccessNotice() }
+
                         // 내 앨범 섹션
                         if !albums.isEmpty {
                             albumSection(title: "내 앨범", collections: albums, icon: "folder.fill", iconColor: AppTheme.accent)
@@ -65,9 +67,10 @@ struct AlbumsView: View {
                             count: getAssetCount(for: collection)
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressRow)
                 }
             }
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card, style: .continuous))
             .background(GlassCard(cornerRadius: AppTheme.Radius.card))
             .padding(.horizontal, 16)
         }
@@ -109,8 +112,8 @@ struct AlbumsView: View {
     private func requestAndFetch() {
         PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
             DispatchQueue.main.async {
-                isAuthorized = (status == .authorized || status == .limited)
-                guard isAuthorized else { return }
+                isDenied = status != .authorized && status != .limited
+                guard !isDenied else { return }
                 fetchAlbums()
             }
         }
@@ -143,8 +146,14 @@ struct AlbumDetailView: View {
     let collection: PHAssetCollection
     @State private var assets: [PHAsset] = []
     @EnvironmentObject var photoManager: PhotoManager
-    @State private var isCleanModeActive = false
-    @State private var selectedPhotoIndex = 0
+    /// 누른 사진. 여는 화면에 값째 넘겨야 처음 누를 때도 그 사진부터 열린다.
+    @State private var cleanStart: CleanStart?
+    @State private var showTrashView = false
+
+    private struct CleanStart: Identifiable {
+        let index: Int
+        var id: Int { index }
+    }
 
     private let grid = [GridItem(.adaptive(minimum: 100), spacing: 2)]
 
@@ -155,12 +164,14 @@ struct AlbumDetailView: View {
             ScrollView {
                 LazyVGrid(columns: grid, spacing: 2) {
                     ForEach(assets.indices, id: \.self) { index in
-                        AssetThumbnail(asset: assets[index], size: 120)
-                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous))
-                            .onTapGesture {
-                                selectedPhotoIndex = index
-                                isCleanModeActive = true
-                            }
+                        Button {
+                            cleanStart = CleanStart(index: index)
+                        } label: {
+                            AssetThumbnail(asset: assets[index], size: 120)
+                                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous))
+                        }
+                        .buttonStyle(.pressPhoto)
+                        .accessibilityLabel(assets[index].spokenName)
                     }
                 }
                 .padding(8)
@@ -168,19 +179,32 @@ struct AlbumDetailView: View {
         }
         .navigationTitle(collection.localizedTitle ?? "앨범")
         .onAppear { fetchAssets() }
-        .fullScreenCover(isPresented: $isCleanModeActive) {
+        .fullScreenCover(item: $cleanStart) { start in
             CleanUpView(
                 photos: assets,
-                startIndex: selectedPhotoIndex,
-                isPresented: $isCleanModeActive,
+                startIndex: start.index,
+                isPresented: Binding(get: { cleanStart != nil }, set: { if !$0 { cleanStart = nil } }),
                 // 다른 화면(홈·모든 사진)과 같은 실제 휴지통에 넣고 저장한다.
                 // 화면 안의 임시 목록에 넣으면 닫는 순간 정리한 내용이 사라진다.
                 trashAlbum: Binding(
                     get: { photoManager.trashAssets },
                     set: { photoManager.trashAssets = $0; photoManager.saveTrash() }
                 ),
-                photoManager: photoManager
+                photoManager: photoManager,
+                onOpenTrash: { showTrashView = true }
             )
+        }
+        .sheet(isPresented: $showTrashView) {
+            TrashView(
+                trashAssets: Binding(
+                    get: { photoManager.trashAssets },
+                    set: { photoManager.trashAssets = $0; photoManager.saveTrash() }
+                ),
+                photoManager: photoManager
+            ) {
+                photoManager.fetchPhotos(force: true)
+                fetchAssets()
+            }
         }
     }
 

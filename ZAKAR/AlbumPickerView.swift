@@ -31,7 +31,9 @@ struct AlbumPickerView: View {
                             instructionCard
                             
                             // 앨범 목록
-                            if photoManager.albums.isEmpty {
+                            if photoManager.isAccessDenied {
+                                PhotoAccessNotice()
+                            } else if photoManager.albums.isEmpty {
                                 emptyStateView
                             } else {
                                 albumListSection
@@ -80,7 +82,7 @@ struct AlbumPickerView: View {
             
             VStack(alignment: .leading, spacing: 6) {
                 Text("1. 앨범을 선택하면 앨범명 기반 행사 이름이 자동 생성됩니다")
-                Text("2. 폴더 경로: 송도청 드라이브 / ZAKAR 사진 / 연도 / 행사 이름")
+                Text("2. 폴더 경로: 송도청 드라이브 / 이름에 맞는 분류 / 연도별 행사")
                 Text("3. 파일명: 촬영시각_원본명.확장자 (원본 화질)")
             }
             .font(AppTheme.Typography.caption)
@@ -140,6 +142,7 @@ struct AlbumPickerView: View {
             .background(GlassCard(cornerRadius: AppTheme.Radius.card))
             .contentShape(Rectangle())
         }
+        .buttonStyle(.press)
     }
     
     private func albumThumbnail(album: AlbumInfo) -> some View {
@@ -257,25 +260,7 @@ struct AlbumPickerView: View {
     }
     
     private func uploadButton(album: AlbumInfo) -> some View {
-        Button {
-            Task {
-                await startUpload(album: album)
-            }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.up.to.line")
-                    .font(.system(size: 15, weight: .semibold))
-                Text("\(album.assetCount)장 업로드 시작")
-                    .font(AppTheme.Typography.headline.weight(.semibold))
-            }
-            // 비활성일 땐 흐린 골드 대신 떠 있는 면 + 약한 글자
-            .foregroundStyle(eventName.isEmpty ? AppTheme.textTertiary : AppTheme.onAccent)
-            .frame(maxWidth: .infinity)
-            .frame(height: 52)
-            .background(eventName.isEmpty ? AppTheme.elevated : AppTheme.accent)
-            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
-        }
-        .disabled(eventName.isEmpty)
+        UploadStartButton(title: "\(album.assetCount)장 업로드 시작", eventName: $eventName) { await startUpload(album: album) }
     }
     
     // MARK: - 업로드 진행률 화면
@@ -396,12 +381,7 @@ struct AsyncImage: View {
                     .aspectRatio(contentMode: .fill)
             } else {
                 Rectangle()
-                    .fill(AppTheme.elevated)
-                    .overlay(
-                        ProgressView()
-                            .tint(AppTheme.textSecondary)
-                            .scaleEffect(0.7)
-                    )
+                    .fill(AppTheme.elevated)  // 칸마다 도는 표시를 두면 사진이 많을 때 스크롤이 끊긴다
             }
         }
         .onAppear {

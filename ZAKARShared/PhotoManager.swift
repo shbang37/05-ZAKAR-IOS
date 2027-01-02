@@ -122,6 +122,12 @@ class PhotoManager: ObservableObject {
     @Published var isAnalyzing = false
     @Published var isAutoCleaning = false
     @Published var trashAssets: [PHAsset] = []
+    /// 사진 접근을 허용하지 않은 상태 — '불러오는 중'이나 '사진 없음'으로 잘못 안내하지 않기 위한 값
+    @Published private(set) var isAccessDenied = false
+    /// 사진 목록을 한 번이라도 읽었는지 (진짜 0장과 아직 읽지 않은 것을 구분)
+    @Published private(set) var hasLoadedList = false
+    /// 지금 목록의 유사 사진 분석이 끝났는지 (진짜 0그룹과 아직 세는 중을 구분)
+    @Published private(set) var hasFinishedAnalysis = false
     private var didAnalyzeForCurrentList = false
     private var shouldAnalyzeAfterLoad = false
     
@@ -151,19 +157,6 @@ class PhotoManager: ObservableObject {
     // 현재 적용된 필터 추적
     private var currentFilterYear: Int? = nil
     private var currentFilterMonth: Int? = nil
-
-    // MARK: - 리소스 정리
-    /// 필터 변경 시 분석 상태 및 캐시 초기화
-    func resetAnalysisState() {
-        print("ZAKAR Log: PhotoManager - resetAnalysisState called")
-        cancelAnalysis()
-        hashCacheLock.withLock { hashCache.removeAll() }
-        featurePrintCacheLock.withLock { featurePrintCache.removeAll() }
-        Task { @MainActor in
-            self.didAnalyzeForCurrentList = false
-            self.groupedPhotos = []
-        }
-    }
 
     // MARK: - 메인 로직: 사진 불러오기 (전체)
     func fetchPhotos(force: Bool = false) {
@@ -204,11 +197,14 @@ class PhotoManager: ObservableObject {
             self.isLoadingList = true
             self.isAnalyzing = false
             self.didAnalyzeForCurrentList = false
+            self.hasFinishedAnalysis = false
             self.groupedPhotos = []
         }
 
         let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         print("🟢 ZAKAR Log: PhotoManager - Photo library authorization status: \(status.rawValue)")
+        let denied = status != .authorized && status != .limited
+        Task { @MainActor in self.isAccessDenied = denied }
         switch status {
         case .authorized, .limited:
             print("🟢 ZAKAR Log: PhotoManager - Loading assets")
@@ -262,7 +258,10 @@ class PhotoManager: ObservableObject {
             print("ZAKAR Log: PhotoManager - Fetched \(total) photos")
 
             await MainActor.run {
+                // 읽는 사이 다른 달이나 전체 보기로 바뀌었으면 늦게 온 옛 목록은 버린다
+                guard year == self.currentFilterYear, month == self.currentFilterMonth else { return }
                 self.loadedLibraryCount = total
+                self.hasLoadedList = true
                 self.allPhotos = filtered
                 self.isLoadingList = false
                 self.groupedPhotos = []
@@ -282,8 +281,8 @@ class PhotoManager: ObservableObject {
     }
     
     func analyzeSimilaritiesIfNeeded() {
-        if allPhotos.isEmpty {
-            // 사진 로딩 완료 후 자동으로 분석 시작
+        if allPhotos.isEmpty || isFetching {
+            // 읽는 중에는 아직 옛 목록이므로, 다 읽은 뒤 자동으로 분석을 시작한다
             shouldAnalyzeAfterLoad = true
             return
         }
@@ -292,11 +291,15 @@ class PhotoManager: ObservableObject {
         cancelAnalysis()
         let generation = analysisGeneration
         isAnalyzing = true
+        hasFinishedAnalysis = false
         groupedPhotos = []   // 분석 시작 전 이전 결과 초기화
 
         analysisTask = Task(priority: .userInitiated) { [assets = self.allPhotos] in
             await self.analyzeGroupsProgressive(assets: assets, generation: generation)
-            if generation == self.analysisGeneration { self.isAnalyzing = false }
+            if generation == self.analysisGeneration {
+                self.isAnalyzing = false
+                self.hasFinishedAnalysis = true
+            }
         }
     }
 
@@ -316,7 +319,13 @@ class PhotoManager: ObservableObject {
     /// 장수만 비교하므로 같은 수만큼 추가·삭제된 경우는 놓칠 수 있다 (자주 부르기에 가볍게 유지).
     func refreshIfLibraryChanged() {
         let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        guard status == .authorized || status == .limited, !isFetching, loadedLibraryCount > 0 else { return }
+        guard status == .authorized || status == .limited, !isFetching else { return }
+        if isAccessDenied {  // 꺼져 있던 사진 접근을 방금 허용했다
+            shouldAnalyzeAfterLoad = true
+            fetchPhotos(year: currentFilterYear, month: currentFilterMonth, force: true)
+            return
+        }
+        guard loadedLibraryCount > 0 else { return }
         let count = PHAsset.fetchAssets(with: .image, options: nil).count
         guard count != loadedLibraryCount else { return }
         print("ZAKAR Log: PhotoManager - 라이브러리 변경 감지 (\(loadedLibraryCount) → \(count)), 다시 읽음")
@@ -738,6 +747,8 @@ class PhotoManager: ObservableObject {
 
     func addAssets(_ assets: [PHAsset], toAlbum collection: PHAssetCollection, completion: @escaping (Bool) -> Void) {
         guard !assets.isEmpty else { completion(true); return }
+        // 사진을 넣을 수 없는 앨범(컴퓨터에서 동기화한 앨범 등)은 시스템이 조용히 무시하므로 먼저 거른다
+        guard collection.canPerform(.addContent) else { completion(false); return }
         PHPhotoLibrary.shared().performChanges({
             if let changeRequest = PHAssetCollectionChangeRequest(for: collection) {
                 changeRequest.addAssets(assets as NSArray)

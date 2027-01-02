@@ -46,7 +46,9 @@ struct ContentView: View {
     
     @ViewBuilder
     private var mainContent: some View {
-        if photoManager.isLoadingList {
+        if photoManager.isAccessDenied {
+            PhotoAccessNotice().frame(maxHeight: .infinity)
+        } else if photoManager.isLoadingList {
             loadingView
         } else {
             ScrollView {
@@ -158,7 +160,8 @@ struct ContentView: View {
                     AssetThumbnail(asset: asset, size: ThumbnailCache.gridSize)
                         .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressPhoto)
+                .accessibilityLabel(asset.spokenName)
                 // 이 셀이 보이면 스크롤 방향 앞쪽 썸네일을 미리 디코드해둔다
                 .onAppear {
                     gridPrefetcher.update(
@@ -239,6 +242,7 @@ struct ContentView: View {
                                     .fill(AppTheme.accent)
                             )
                         }
+                        .buttonStyle(.press)
                         .padding(.horizontal)
                         .padding(.bottom, 16)
                         .accessibilityLabel("대표 사진만 자동 선택")
@@ -291,7 +295,8 @@ struct ContentView: View {
                             photoManager: photoManager,
                             // 그룹 정리일 때만 끝에서 다음 그룹으로. 모든 사진은 끝에 닿으면 닫는다
                             // (넘기면 관계없는 유사 그룹이 갑자기 열리던 문제)
-                            onFinishGroup: isGroupCleanMode ? { moveToNextGroup() } : nil)
+                            onFinishGroup: isGroupCleanMode ? { moveToNextGroup() } : nil,
+                            onOpenTrash: { showTrashView = true })
                 .id(cleanModeID)  // ID로 강제 재생성
             }
             // [해결] TrashView 생성자 에러 수정: trashAssets 바인딩과 photoManager 주입
@@ -321,9 +326,19 @@ struct ContentView: View {
                             Button("생성") {
                                 let name = newAlbumName.trimmingCharacters(in: .whitespacesAndNewlines)
                                 guard !name.isEmpty else { return }
-                                photoManager.fetchOrCreateAlbum(named: name) { _ in }
-                                newAlbumName = ""
                                 showCreateAlbumSheet = false
+                                guard photoManager.findAlbum(named: name) == nil else {
+                                    ToastCenter.shared.show("'\(name)' 앨범은 이미 있어요")
+                                    return
+                                }
+                                photoManager.fetchOrCreateAlbum(named: name) { album in
+                                    if album == nil {
+                                        ToastCenter.shared.show("앨범을 만들지 못했습니다", isFailure: true)
+                                    } else {
+                                        newAlbumName = ""
+                                        ToastCenter.shared.show("'\(name)' 앨범을 만들었어요")
+                                    }
+                                }
                             }
                             .bold()
                         }
@@ -348,7 +363,7 @@ struct ContentView: View {
             }
             .alert("대표 사진 자동 선택", isPresented: $showAutoCleanDialog) {
                 Button("취소", role: .cancel) { }
-                Button("시작", role: .destructive) {
+                Button("휴지통으로 옮기기", role: .destructive) {
                     performAutoClean()
                 }
             } message: {
@@ -395,15 +410,6 @@ struct ContentView: View {
                 }
                 Task { @MainActor in photoManager.loadTrash() }
             }
-            .onDisappear {
-                // 필터링된 뷰에서 벗어날 때 리소스 정리.
-                // 정리 화면(전체 화면)을 띄울 때도 onDisappear가 불리므로 그때는 건너뛴다 —
-                // 그러지 않으면 그룹 정리 중에 분석 결과가 지워져 다음 그룹으로 못 넘어간다.
-                if (filterYear != nil || filterMonth != nil) && !isCleanModeActive {
-                    print("ZAKAR Log: ContentView - onDisappear, resetting analysis state for filtered view")
-                    photoManager.resetAnalysisState()
-                }
-            }
             .onChange(of: selectedTab) { _, newValue in
                 if newValue == 0 {
                     photoManager.analyzeSimilaritiesIfNeeded()
@@ -422,13 +428,6 @@ struct ContentView: View {
                             self.openCleanMode(at: retry.photoIndex, groupIndex: retry.groupIndex)
                         }
                     }
-                }
-            }
-            // CleanUpView에서 보낸 신호를 받아 휴지통 화면을 띄움
-            .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("OpenTrash"))) { _ in
-                Task {
-                    try? await Task.sleep(nanoseconds: 300_000_000)
-                    self.showTrashView = true
                 }
             }
             .preferredColorScheme(.dark)

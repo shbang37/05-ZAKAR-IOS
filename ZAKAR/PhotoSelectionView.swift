@@ -41,6 +41,8 @@ struct PhotoSelectionView: View {
                                 .tint(AppTheme.textSecondary)
                                 .foregroundStyle(AppTheme.textSecondary)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        } else if photoManager.isAccessDenied {
+                            PhotoAccessNotice().frame(maxHeight: .infinity)
                         } else if photoManager.allPhotos.isEmpty {
                             emptyStateView
                         } else {
@@ -198,7 +200,9 @@ struct PhotoSelectionView: View {
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.photo, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressPhoto)
+        .accessibilityLabel(asset.spokenName)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
     
     // MARK: - 빈 상태
@@ -279,25 +283,7 @@ struct PhotoSelectionView: View {
     }
     
     private var uploadButtonCard: some View {
-        Button {
-            Task {
-                await startUpload()
-            }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.up.to.line")
-                    .font(.system(size: 15, weight: .semibold))
-                Text("\(selectedAssets.count)장 업로드 시작")
-                    .font(AppTheme.Typography.headline.weight(.semibold))
-            }
-            // 비활성일 땐 흐린 골드 대신 떠 있는 면 + 약한 글자
-            .foregroundStyle(eventName.isEmpty ? AppTheme.textTertiary : AppTheme.onAccent)
-            .frame(maxWidth: .infinity)
-            .frame(height: 52)
-            .background(eventName.isEmpty ? AppTheme.elevated : AppTheme.accent)
-            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
-        }
-        .disabled(eventName.isEmpty)
+        UploadStartButton(title: "\(selectedAssets.count)장 업로드 시작", eventName: $eventName) { await startUpload() }
     }
     
     // MARK: - 업로드 진행률 화면

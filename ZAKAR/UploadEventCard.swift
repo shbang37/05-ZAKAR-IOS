@@ -10,6 +10,9 @@ struct UploadEventCard: View {
     var fileExample: String?
 
     private var year: Int { pickedYear ?? suggestedYear }
+    private var events: [ChurchEvent] {
+        if case .church(let archive) = destination { archive.events } else { [] }
+    }
     private var years: [Int] {
         let last = Calendar(identifier: .gregorian).component(.year, from: Date()) + 1
         return Set(2000...last).union([year]).sorted(by: >)
@@ -57,7 +60,7 @@ struct UploadEventCard: View {
 
             card(icon: "folder.badge.gearshape", title: "업로드 경로 미리보기") {
                 VStack(alignment: .leading, spacing: 8) {
-                    pathRow(label: "폴더", value: ChurchArchive.folderPreview(eventName: eventName, year: year))
+                    pathRow(label: "폴더", value: ChurchArchive.folderPreview(eventName: eventName, year: year, events: events))
                     if let fileExample { pathRow(label: "파일 예시", value: fileExample) }
                 }
                 Text(ChurchArchive.sharingNotice)
@@ -138,5 +141,40 @@ private struct ExistingEventMenu: View {
             }
         }
         .task { if !archive.hasLoadedEvents { await archive.loadEvents() } }
+    }
+}
+
+/// 행사 이름이 있어야 켜지는 올리기 버튼. 잠겨 있으면 무엇을 해야 하는지 버튼이 말한다.
+struct UploadStartButton: View {
+    let title: String
+    @Binding var eventName: String
+    let action: () async -> Void
+
+    /// 서버가 빈 이름으로 보는 것 — 빈칸뿐이거나 점뿐인 이름
+    private var name: String {
+        let trimmed = eventName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.allSatisfy { $0 == "." } ? "" : trimmed
+    }
+
+    var body: some View {
+        Button {
+            eventName = name
+            Task { await action() }
+        } label: {
+            HStack(spacing: 8) {
+                if !name.isEmpty {
+                    Image(systemName: "arrow.up.to.line").font(.system(size: 15, weight: .semibold))
+                }
+                Text(name.isEmpty ? "행사 이름을 입력하세요" : title)
+                    .font(AppTheme.Typography.headline.weight(.semibold))
+            }
+            // 잠겼을 땐 흐린 골드 대신 떠 있는 면 + 보조 글자
+            .foregroundStyle(name.isEmpty ? AppTheme.textSecondary : AppTheme.onAccent)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(name.isEmpty ? AppTheme.elevated : AppTheme.accent,
+                        in: RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
+        }
+        .buttonStyle(.press)
+        .disabled(name.isEmpty)
     }
 }

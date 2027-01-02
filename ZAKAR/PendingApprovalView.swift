@@ -3,6 +3,7 @@ import SwiftUI
 // MARK: - 승인 대기 화면
 struct PendingApprovalView: View {
     @EnvironmentObject private var auth: AuthService
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulseScale: CGFloat = 1.0
     @State private var appear = false
 
@@ -87,6 +88,7 @@ struct PendingApprovalView: View {
                         .background(AppTheme.elevated)
                         .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                 }
+                .buttonStyle(.press)
                 .padding(.bottom, 8)
                 .opacity(appear ? 1 : 0)
                 .animation(AppTheme.Motion.appear.delay(0.55), value: appear)
@@ -96,6 +98,7 @@ struct PendingApprovalView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .stillWhenMotionReduced()
         .onAppear {
             appear = true
             startPulse()
@@ -172,6 +175,7 @@ struct PendingApprovalView: View {
     }
 
     private func startPulse() {
+        guard !reduceMotion else { return }
         withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: false)) {
             pulseScale = 1.5
         }
@@ -231,6 +235,7 @@ struct RejectedView: View {
                         .background(AppTheme.elevated)
                         .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button, style: .continuous))
                 }
+                .buttonStyle(.press)
                 .padding(.horizontal, 28)
                 .padding(.bottom, 8)
                 .opacity(appear ? 1 : 0)
@@ -241,6 +246,7 @@ struct RejectedView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .stillWhenMotionReduced()
         .onAppear { appear = true }
     }
 }
