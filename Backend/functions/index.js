@@ -10,7 +10,7 @@ import { firestoreFolderStore } from './src/folders.js';
 initializeApp();
 
 // { clientId, clientSecret, refreshToken, rootFolderId } — scripts/connect-drive.mjs가 저장한다.
-const connection = defineSecret('DRIVE_CONNECTION');
+const connection = defineSecret('DRIVE_LIBRARY');
 let api;
 
 function getApi() {

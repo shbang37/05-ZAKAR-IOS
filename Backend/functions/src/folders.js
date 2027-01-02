@@ -5,7 +5,7 @@ import { ApiError } from './errors.js';
  * 같은 이름의 폴더가 두 개 생기지 않게 한다.
  * 드라이브 id를 먼저 저장소에 예약하고 그 id로 만들기 때문에, 여러 명이 동시에 요청해도 하나만 생긴다.
  */
-export async function ensureFolder({ drive, store }, { name, parent, appProperties }) {
+export async function ensureFolder({ drive, store }, { name, parent }) {
   const key = createHash('sha256').update(`${parent}/${name}`).digest('hex');
   let id = (await store.get(key)) ?? (await store.replace(key, null, await drive.generateId()));
 
@@ -13,7 +13,7 @@ export async function ensureFolder({ drive, store }, { name, parent, appProperti
     const found = await drive.getFile(id);
     if (found && !found.trashed) return id;
     if (!found) {
-      if (await drive.createFolder({ id, name, parent, appProperties })) return id;
+      if (await drive.createFolder({ id, name, parent })) return id;
       const created = await drive.getFile(id);
       if (created && !created.trashed) return id;
     }

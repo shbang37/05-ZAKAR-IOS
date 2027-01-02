@@ -22,14 +22,6 @@ test('접근 토큰을 다시 쓰고 업로드 주소를 돌려준다', async ()
   assert.equal(calls[1].init.headers.Authorization, 'Bearer at');
 });
 
-test('링크 공개 여부를 알아낸다', async () => {
-  const of = (types) => client(() => Response.json({ permissions: types.map((type) => ({ type })) })).drive.isPublic('x');
-  assert.equal(await of(['user', 'anyone']), true); assert.equal(await of(['user']), false);
-  const only = (p) => client(() => Response.json({ permissions: [p] })).drive.isPublic('x');
-  assert.equal(await only({ type: 'anyone', role: 'reader', view: 'metadata' }), false);
-  assert.equal(await only({ type: 'anyone', role: 'reader', view: 'published' }), true);
-});
-
 test('드라이브 오류를 구분하고 비밀 정보를 드러내지 않는다', async () => {
   const full = client(() => Response.json({ error: { errors: [{ reason: 'storageQuotaExceeded' }] } }, { status: 403 }));
   await assert.rejects(full.drive.generateId(), { status: 507, code: 'drive_full' });

@@ -7,7 +7,7 @@ const FOLDER = 'application/vnd.google-apps.folder';
 
 export const escapeQuery = (s) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
-/** 송도청 계정의 drive.file 권한만 쓰는 최소 클라이언트. ZAKAR가 만든 파일만 보인다. */
+/** 송도청 계정의 드라이브 전체 권한을 쓴다. 다룰 수 있는 범위는 library.js가 공유 폴더 안으로 막는다. */
 export class DriveClient {
   #token = null;
   #tokenUntil = 0;
@@ -67,22 +67,10 @@ export class DriveClient {
     return res.status === 404 ? null : res.json();
   }
 
-  /**
-   * 내용이 링크로 열리는지 본다. 접근 제한 폴더가 공개 폴더 안에 있으면 view가 metadata인 권한이
-   * 함께 나오는데, 이것은 폴더 이름만 보이고 안의 파일은 열 수 없으므로 공개가 아니다.
-   */
-  async isPublic(id) {
-    const res = await this.#send(`${API}/files/${id}/permissions?fields=permissions(type,role,view)&pageSize=100`);
-    const { permissions = [] } = await res.json();
-    const open = permissions.filter((p) => (p.type === 'anyone' || p.type === 'domain') && p.view !== 'metadata');
-    if (open.length) console.warn('root folder is public', JSON.stringify(open));
-    return open.length > 0;
-  }
-
   /** 이미 같은 id가 있으면(동시 요청) false */
-  async createFolder({ id, name, parent, appProperties }) {
+  async createFolder({ id, name, parent }) {
     const res = await this.#send(`${API}/files?fields=id`, {
-      ...this.#json('POST', { id, name, mimeType: FOLDER, parents: [parent], appProperties }), allow: [409],
+      ...this.#json('POST', { id, name, mimeType: FOLDER, parents: [parent] }), allow: [409],
     });
     return res.status !== 409;
   }
@@ -110,6 +98,11 @@ export class DriveClient {
   /** 드라이브 휴지통으로 보낸다. 30일 안에는 드라이브에서 되살릴 수 있다. */
   async trash(id) {
     await this.#send(`${API}/files/${id}?fields=id`, this.#json('PATCH', { trashed: true }));
+  }
+
+  /** 파일 id와 올린 사람 기록은 그대로 두고 폴더만 바꾼다. */
+  async move(id, from, to) {
+    await this.#send(`${API}/files/${id}?addParents=${to}&removeParents=${from}&fields=id`, this.#json('PATCH', {}));
   }
 
   thumbnail(link) {

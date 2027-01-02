@@ -2,7 +2,7 @@
 // 송도청 구글 계정을 한 번 연결하고 연결 열쇠를 Firebase 비밀 저장소에 넣는다.
 // 열쇠는 화면이나 파일에 남기지 않는다.
 //
-//   node scripts/connect-drive.mjs --client <client_secret.json> --account <구글 이메일> [--root <기존 폴더 id>]
+//   node scripts/connect-drive.mjs --client <client_secret.json> --account <구글 이메일> --root <송도청 공유 폴더 id>
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const { values } = parseArgs({ options: { client: { type: 'string' }, account: { type: 'string' }, root: { type: 'string' } } });
-if (!values.client || !values.account) {
-  console.error('사용법: node scripts/connect-drive.mjs --client <client_secret.json> --account <구글 이메일>');
+if (!values.client || !values.account || !values.root) {
+  console.error('사용법: node scripts/connect-drive.mjs --client <client_secret.json> --account <구글 이메일> --root <송도청 공유 폴더 id>');
   process.exit(1);
 }
 const { installed } = JSON.parse(readFileSync(values.client, 'utf8'));
@@ -34,7 +34,7 @@ const code = await new Promise((resolve, reject) => {
   });
   const url = `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
     client_id: installed.client_id, redirect_uri: redirect, response_type: 'code', state,
-    scope: 'https://www.googleapis.com/auth/drive.file', access_type: 'offline', prompt: 'consent',
+    scope: 'https://www.googleapis.com/auth/drive', access_type: 'offline', prompt: 'consent',
     login_hint: values.account, code_challenge_method: 'S256',
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
   })}`;
@@ -51,6 +51,7 @@ const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
   }),
 });
 const tokens = await tokenRes.json();
+if (tokenRes.ok && !tokens.scope?.split(' ').includes('https://www.googleapis.com/auth/drive')) throw new Error('드라이브 권한에 체크하지 않았습니다. 다시 실행해 주세요.');
 if (!tokenRes.ok || !tokens.refresh_token) throw new Error(`연결 실패: ${tokens.error ?? 'refresh token 없음'}`);
 
 async function api(path, init = {}, retries = 20) {
@@ -75,25 +76,14 @@ if (user.emailAddress.toLowerCase() !== values.account.toLowerCase()) throw new 
 const gb = (n) => (Number(n) / 1024 ** 3).toFixed(1);
 console.log(`저장 공간: ${gb(storageQuota.usage)}GB 사용 / ${storageQuota.limit ? `${gb(storageQuota.limit)}GB` : '무제한'}`);
 
-let rootFolderId = values.root;
-if (rootFolderId) await api(`files/${rootFolderId}?fields=id`);
-else {
-  ({ id: rootFolderId } = await api('files?fields=id', {
-    method: 'POST',
-    body: JSON.stringify({ name: 'ZAKAR 사진', mimeType: 'application/vnd.google-apps.folder', appProperties: { kind: 'root' } }),
-  }));
-}
-// 상위 폴더로 옮겨도 링크 공개가 이어지지 않게 한다. 안 되면 드라이브에서 직접 설정한다.
-try {
-  await api(`files/${rootFolderId}?fields=id`, { method: 'PATCH', body: JSON.stringify({ inheritedPermissionsDisabled: true }) });
-  console.log('폴더 접근 제한: 설정됨');
-} catch (error) {
-  console.log(`폴더 접근 제한: 직접 설정 필요 (${error.message})`);
-}
+// 읽기만 한다. 공유 폴더의 공개 설정은 건드리지 않는다.
+const root = await api(`files/${values.root}?fields=id,name,mimeType`);
+if (root.mimeType !== 'application/vnd.google-apps.folder') throw new Error('폴더가 아닙니다.');
 
-const saved = spawnSync('firebase', ['functions:secrets:set', 'DRIVE_CONNECTION', '--data-file', '-', '--force'], {
+// --force를 쓰면 배포된 서버까지 곧바로 바뀐다. 시험한 뒤 따로 배포하도록 저장만 한다.
+const saved = spawnSync('firebase', ['functions:secrets:set', 'DRIVE_LIBRARY', '--data-file', '-', '--non-interactive'], {
   cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: ['pipe', 'inherit', 'inherit'],
-  input: JSON.stringify({ clientId: installed.client_id, clientSecret: installed.client_secret, refreshToken: tokens.refresh_token, rootFolderId }),
+  input: JSON.stringify({ clientId: installed.client_id, clientSecret: installed.client_secret, refreshToken: tokens.refresh_token, rootFolderId: root.id }),
 });
 if (saved.status !== 0) throw new Error('비밀 저장소에 저장하지 못했습니다.');
-console.log(`완료. 사진 폴더: https://drive.google.com/drive/folders/${rootFolderId}`);
+console.log(`완료. 올릴 곳: ${root.name}`);
